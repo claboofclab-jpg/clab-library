@@ -5,246 +5,93 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<title>C-LAB 圖書館｜借閱管理</title>
+<title>C-LAB 圖書館｜管理</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f2f0e9,#131312);--ink:light-dark(#121212,#efede6);--mute:light-dark(#5b5953,#aaa79e);--soft:light-dark(#d6d2c6,#34332f);--card:light-dark(#fbfaf5,#1c1c1a);--acc:light-dark(#4f6178,#a9b7cc);--off:light-dark(#c8341a,#ff8f73)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px}
-h1{font-size:32px;margin:0 0 4px}
-.lead{color:var(--mute);margin:0 0 24px}
-input{min-height:46px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-size:17px;padding:6px 12px}
-button{min-height:46px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:inherit;font-weight:700;padding:0 18px;cursor:pointer}
-button.ghost{background:var(--card);color:var(--ink)}
-button:disabled{opacity:.5;cursor:default}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.panel{border:2px solid var(--ink);background:var(--card);padding:18px;margin:0 0 20px}
-.panel h2{font-size:18px;margin:0 0 10px}
-.msg{font-weight:700;margin:10px 0 0;min-height:1.6em}
-.err{color:var(--off)}.ok{color:var(--acc)}
-.figs{display:flex;gap:28px;margin:0 0 16px;flex-wrap:wrap}
-.figs b{font-size:30px;display:block;line-height:1.1}
-.figs span{color:var(--mute);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--soft);vertical-align:top}
-th{border-bottom:2px solid var(--ink);font-size:13px;letter-spacing:.06em;color:var(--mute)}
-tr.late td{color:var(--off)}
-tr.late td:nth-child(6){font-weight:700}
-.tabs{display:flex;gap:8px;margin:0 0 12px}
-.tabs button[aria-pressed=false]{background:var(--card);color:var(--ink)}
-#app[hidden],#login[hidden]{display:none}
-.pend{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-.pc{border:2px solid var(--ink);background:var(--bg);padding:10px;display:flex;flex-direction:column;gap:6px}
-.pc .ph{aspect-ratio:4/3;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;overflow:hidden;cursor:zoom-in}
-.pc .ph img{width:100%;height:100%;object-fit:cover}
-.pc b{font-size:15px}.pc small{color:var(--mute);font-size:13px}
-.pc .row button{flex:1;min-height:40px;padding:0 8px}
-.pc button.no{background:var(--card);color:var(--off);border-color:var(--off)}
-#zoom{position:fixed;inset:0;background:rgba(10,10,10,.8);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;cursor:zoom-out}
-#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
-.apps{display:grid;gap:12px}
-.ac{border:2px solid var(--ink);background:var(--bg);padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
-.ac b{font-size:17px}.ac small{color:var(--mute);font-size:13px;display:block}
-.ac .note{grid-column:1/-1;font-size:14px;margin:0;color:var(--ink)}
-.ac .row input{width:110px;min-height:40px;font-size:16px;text-transform:uppercase}
-.ac .row button{min-height:40px;padding:0 12px}
-.ac button.no{background:var(--card);color:var(--off);border-color:var(--off)}
-@media(max-width:640px){.ac{grid-template-columns:1fr}}
-details.panel summary{font-weight:700;cursor:pointer;min-height:32px}
+:root{color-scheme:light dark;--bg:light-dark(#f2f0e9,#131312);--ink:light-dark(#121212,#efede6);--mute:light-dark(#5b5953,#aaa79e);--soft:light-dark(#d6d2c6,#34332f);--card:light-dark(#fbfaf5,#1c1c1a);--acc:light-dark(#4f6178,#a9b7cc);--off:light-dark(#b52d15,#ff8f73)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:32px;line-height:1.15;margin:0 0 4px;font-weight:900}
+h2{font-size:19px;margin:28px 0 0;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+p{margin:0}.mute,small{color:var(--mute)}small{display:block;font-size:14px;overflow-wrap:anywhere}
+.late,.err{color:var(--off);font-weight:700}.ok{color:var(--acc);font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit;min-height:44px;border:2px solid var(--ink);background:var(--card);padding:6px 14px;border-radius:0}
+button{font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--ink);color:var(--bg)}button.no{color:var(--off);border-color:var(--off)}
+button.link{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+input[type=checkbox]{min-height:0;width:22px;height:22px;flex:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#login{max-width:440px;margin:0 auto;padding:12vh 20px 60px}
+#login label,.f label{display:block;font-weight:700;font-size:15px;margin-top:14px}
+#login input,.f input:not([type=checkbox]),.f select,.f textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+#login button{margin-top:18px}.msg{margin-top:12px;min-height:1.6em}
+.app{display:grid;grid-template-columns:190px minmax(0,1fr);max-width:1200px;margin:0 auto;min-height:100vh}
+nav{border-right:2px solid var(--ink);padding:24px 0}
+nav strong{display:block;padding:0 20px 16px;font-size:18px}
+nav button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:10px 20px;text-align:left}
+nav button[aria-current=page]{background:var(--ink);color:var(--bg)}
+nav .foot{padding:22px 20px 0;font-size:14px}nav .foot a,nav .foot button{color:var(--mute);display:block;font-size:14px;font-weight:400;padding:4px 0;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+main{padding:24px 28px 120px}
+.find{position:relative;margin-bottom:12px}.find input{width:100%;min-height:54px;font-size:18px}
+.hits{position:absolute;z-index:3;left:0;right:0;top:100%;background:var(--card);border:2px solid var(--ink);border-top:0;max-height:60vh;overflow:auto}
+.hits button{display:block;width:100%;border:0;border-bottom:1px solid var(--soft);text-align:left;font-weight:400}.hits p{padding:12px 14px}
+#msg{min-height:26px;margin-bottom:12px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--soft)}
+.r.ph{grid-template-columns:120px minmax(0,1fr) auto}
+.b{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.photo{width:120px;aspect-ratio:4/3;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mute);overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.code{width:130px}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:8px}.w{grid-column:1/-1}
+.f label.chk{display:flex;gap:10px;align-items:center}
+.auto{background:var(--soft)!important}
+.hint{font-size:14px;color:var(--mute);font-weight:400}
+.dr{position:fixed;inset:0;background:rgba(10,10,10,.5);z-index:5}
+.dr>div{position:absolute;right:0;top:0;bottom:0;width:min(520px,100%);background:var(--bg);border-left:2px solid var(--ink);padding:24px 24px 100px;overflow:auto}
+.dr h2{margin-top:0;border:0;font-size:24px;padding:0 54px 0 0;overflow-wrap:anywhere}.dr h3{font-size:17px;margin:26px 0 0;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.dr .acts{margin:16px 0}.x{position:absolute;right:16px;top:16px}
+#undo{position:fixed;z-index:8;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 20px;display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100% - 24px);font-weight:700}
+#undo button{color:var(--ink);background:var(--bg);flex:none}
+#zoom{position:fixed;inset:0;background:rgba(10,10,10,.8);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px;cursor:zoom-out}#zoom img{max-width:100%;max-height:100%}
+
+.b.only-ph{display:none;margin-top:28px;gap:20px}
 #qr{background:#fff;padding:16px;display:inline-block;margin-top:12px}
-.qrcap{font-weight:700;font-size:18px;margin:8px 0 0}
-@media(max-width:640px){th:nth-child(5),td:nth-child(5){display:none}}
+@media(max-width:760px){
+.app{display:block}
+nav{position:fixed;z-index:4;bottom:0;left:0;right:0;display:flex;padding:0 0 env(safe-area-inset-bottom);border:0;border-top:2px solid var(--ink);background:var(--bg)}
+nav strong,nav .foot{display:none}.b.only-ph{display:flex}nav button{flex:1;justify-content:center;gap:4px;padding:14px 2px;font-size:15px}
+main{padding:18px 16px 140px}
+.r{grid-template-columns:minmax(0,1fr)}.r.ph{grid-template-columns:96px minmax(0,1fr)}.r.ph .b{grid-column:1/-1}.photo{width:96px}
+.f{grid-template-columns:minmax(0,1fr)}
+#undo{bottom:76px}
+}
+@media print{nav,.find,#msg,#v>*:not(.qrp){display:none}.app{display:block}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>借閱管理</h1>
-  <p class="lead">C-LAB 圖書館管理員專用。借閱人名冊、借閱紀錄與設定都在「C-LAB 圖書館借閱管理（不公開）」試算表。</p>
-
-  <form class="panel" id="login">
-    <h2>管理員登入</h2>
-    <div class="row"><input type="password" id="pw" placeholder="管理密碼" autocomplete="current-password" required><button>登入</button></div>
-    <p class="msg" id="lmsg" role="status"></p>
-  </form>
-
-  <div id="app" hidden>
-    <div class="row" style="justify-content:flex-end;margin:0 0 12px"><button class="ghost" id="logout" type="button">登出</button></div>
-    <p class="panel err" id="mailwarn" role="status" hidden></p>
-    <section class="panel" id="apps-p" hidden>
-      <h2>借閱帳號申請<span id="n-apps" style="color:var(--off)"></span></h2>
-      <p style="margin:0 0 12px;color:var(--mute)">確認是同事後按「核准」：系統會加進借閱人名冊，並把代號和借閱碼寄給對方。代號可以先改再核准。不認識或可疑的申請按「拒絕」，不會寄信給對方，30 天後自動刪除。</p>
-      <div class="apps" id="apps"></div>
-      <p class="msg" id="amsg" role="status"></p>
-    </section>
-
-    <form class="panel" id="ret">
-      <h2>還書</h2>
-      <p style="margin:0 0 10px;color:var(--mute)">從還書箱拿出書，輸入或掃描登錄號後按「歸還」。可一次輸入多個，用空白或逗號分開。</p>
-      <div class="row"><input id="rid" placeholder="例如 A0123" autocomplete="off" style="flex:1;min-width:200px"><button>歸還</button></div>
-      <p class="msg" id="rmsg" role="status"></p>
-    </form>
-
-    <section class="panel" id="pend-p">
-      <h2>待核對（同事自助還書）<span id="n-pend" style="color:var(--off)"></span></h2>
-      <p style="margin:0 0 12px;color:var(--mute)">打開還書箱，對照照片確認書在箱子裡就按「確認收到」，書會恢復在架上。找不到就按「沒找到」，系統會改回借出中並寄信給借閱人。</p>
-      <div class="row" style="margin-bottom:12px"><button class="ghost" id="ok-all" type="button">全部確認收到</button></div>
-      <div class="pend" id="pend"></div>
-      <p class="msg" id="pmsg" role="status"></p>
-    </section>
-    <div class="figs"><div><b id="n-all">–</b><span>件借出中</span></div><div><b id="n-late">–</b><span>件已逾期</span></div><div><b id="n-ppl">–</b><span>位借閱人</span></div></div>
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <div class="tabs" role="group"><button id="t-all" aria-pressed="true" type="button">全部借出</button><button id="t-late" aria-pressed="false" type="button">只看逾期</button></div>
-      <div class="row"><input id="filt" placeholder="篩選姓名、登錄號、題名" style="min-width:220px"><button class="ghost" id="reload" type="button">重新整理</button></div>
-    </div>
-    <table><thead><tr><th>登錄號</th><th>題名</th><th>借閱人</th><th>代號</th><th>借出</th><th>到期</th><th></th></tr></thead><tbody id="tb"></tbody></table>
-    <p id="empty" class="lead" hidden style="margin-top:16px">沒有符合的借閱。</p>
-    <details class="panel" style="margin-top:28px"><summary>還書箱 QR code（列印貼在還書箱上）</summary>
-      <p style="margin:8px 0 0;color:var(--mute)">同事用手機相機掃這個 QR code，會打開自助還書頁。想讓舊的 QR code 失效，就到試算表「設定」分頁改「還書箱代碼」，再回來重新列印。</p>
-      <div id="qr"></div><p class="qrcap">還書請掃我：放進箱子 → 掃描 → 拍書背照片</p><p id="qrurl" style="font-size:13px;color:var(--mute);overflow-wrap:anywhere"></p>
-      <p style="font-size:14px">每本書的 QR 貼紙：<a href="labels.html">列印館藏 QR 貼紙</a></p>
-    </details>
-  </div>
-  <div id="zoom"><img alt="還書照片放大"></div>
+<form id="login">
+  <h1>圖書館管理</h1>
+  <p class="mute">有管理權限的同事，用自己的代號和借閱碼登入。</p>
+  <label for="acode">代號 <span class="hint">（用共用的管理密碼登入時留空）</span></label><input id="acode" autocomplete="username" autocapitalize="characters" spellcheck="false">
+  <label for="pw">借閱碼或管理密碼</label><input type="password" id="pw" autocomplete="current-password" required>
+  <button class="go">登入</button>
+  <p class="msg" id="lmsg" role="status"></p>
+  <p><a href="./" style="color:inherit">← 回圖書館首頁</a></p>
+</form>
+<div class="app" id="app" hidden>
+  <nav id="nav" aria-label="管理功能"></nav>
+  <main>
+    <div class="find"><input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="搜尋館藏或同事" placeholder="掃描貼紙，或輸入登錄號、書名、同事姓名"><div class="hits" id="hits" hidden></div></div>
+    <p id="msg" role="status"></p>
+    <div id="v"></div>
+  </main>
 </div>
+<div class="dr" id="dr" role="dialog" aria-modal="true" aria-label="詳細資料" hidden><div id="d"></div></div>
+<div id="undo" role="status" hidden><span id="undo-t"></span><button type="button" id="undo-b">復原</button></div>
+<div id="zoom" hidden><img alt="還書照片放大"></div>
 <script src="config.js"></script>
 <script src="borrow-api.js"></script>
 <script src="qrcode.min.js"></script>
-<script>
-const API = ClabBorrow.API;
-const $ = id => document.getElementById(id);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let at = sessionStorage.getItem('clab-admin-at') || '', data = null, onlyLate = false;
-try { sessionStorage.removeItem('clab-admin'); } catch (e) {}
-async function api(body) {
-  if (!API) throw new Error('config.js 還沒有填 borrowApiUrl');
-  try { return await ClabBorrow.post(Object.assign({ at }, body)); }
-  catch (e) { if (e.adminExpired) { toLogin('登入已過期，請重新登入。'); } throw e; }
-}
-function toLogin(txt) {
-  at = ''; data = null; sessionStorage.removeItem('clab-admin-at');
-  $('login').hidden = false; $('app').hidden = true;
-  $('lmsg').className = 'msg' + (txt ? ' err' : ''); $('lmsg').textContent = txt || '';
-}
-// 動作已經成功、只是清單沒更新到時，不能把成功訊息蓋成失敗
-async function refreshAfter(msgEl) {
-  try { await refresh(); } catch (e) { if (!e.adminExpired) msgEl.textContent += '（清單沒有更新成功，請按「重新整理」）'; }
-}
-async function refresh() {
-  data = await api({ action: 'adminList' });
-  draw();
-}
-function draw() {
-  const M = data.mails || {};
-  $('mailwarn').hidden = !(M.left || M.failed);
-  $('mailwarn').textContent = [M.left ? `有 ${M.left} 封通知信還沒寄出，系統會自動補寄。` : '', M.failed ? `有 ${M.failed} 封信一直寄不出去，請到借閱管理試算表的「待寄信件」分頁檢查 Email。` : ''].join('');
-  const q = $('filt').value.trim().toLowerCase();
-  const list = data.loans.filter(l => (!onlyLate || l.overdue) && (!q || [l.id, l.title, l.name, l.code].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => a.due.localeCompare(b.due));
-  $('n-all').textContent = data.loans.length;
-  $('n-late').textContent = data.loans.filter(l => l.overdue).length;
-  $('n-ppl').textContent = new Set(data.loans.map(l => l.code)).size;
-  $('tb').innerHTML = list.map(l => `<tr class="${l.overdue ? 'late' : ''}"><td>${esc(l.id)}</td><td>${esc(l.title)}</td><td>${esc(l.name)}</td><td>${esc(l.code)}</td><td>${esc(l.out)}</td><td>${esc(l.due)}${l.overdue ? '（逾期）' : ''}</td><td><button class="ghost" data-ret="${esc(l.id)}">歸還</button></td></tr>`).join('');
-  $('empty').hidden = !!list.length;
-  const A = data.apps || [];
-  $('apps-p').hidden = !A.length && !$('amsg').textContent;
-  $('n-apps').textContent = A.length ? `　${A.length} 筆待審核` : '';
-  let nc = data.nextCode || '';
-  $('apps').innerHTML = A.map((a, k) => {
-    const sug = a.want || (k ? bump(nc, k) : nc);
-    return `<div class="ac"><div><b>${esc(a.name)}</b>　${esc(a.dept)}<small>${esc(a.email)}・${esc(a.at)} 申請${a.want ? `・希望代號 ${esc(a.want)}（可改）` : ''}</small></div>
-      <div class="row"><label>代號 <input value="${esc(sug)}" data-code="${esc(a.app)}" maxlength="12" autocomplete="off" aria-label="${esc(a.name)} 的代號"></label><button type="button" data-approve="${esc(a.app)}">核准</button><button class="no" type="button" data-reject="${esc(a.app)}">拒絕</button></div>
-      ${a.note ? `<p class="note">備註：${esc(a.note)}</p>` : ''}</div>`;
-  }).join('') || '<p style="margin:0;color:var(--mute)">目前沒有待審核的申請。</p>';
-  const P = data.pending || [];
-  $('pend-p').hidden = !P.length;
-  $('n-pend').textContent = P.length ? `　${P.length} 件` : '';
-  $('pend').innerHTML = P.map(l => `<div class="pc"><div class="ph" data-photo="${esc(l.photo)}">載入照片中…</div><b>${esc(l.id)}《${esc(l.title)}》</b><small>${esc(l.name)}（${esc(l.code)}）・${esc(l.at)} 自助歸還</small><div class="row"><button data-ok="${esc(l.loan)}" type="button">確認收到</button><button class="no" data-no="${esc(l.loan)}" type="button">沒找到</button></div></div>`).join('');
-  document.querySelectorAll('.ph[data-photo]').forEach(loadPhoto);
-  if (data.box && !qrDone) {
-    const url = location.href.replace(/admin\.html.*$/, '').replace(/[#?].*$/, '').replace(/\/?$/, '/') + 'index.html#ret=' + encodeURIComponent(data.box);
-    $('qrurl').textContent = url;
-    if (window.QRCode) new QRCode($('qr'), { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-    qrDone = true;
-  }
-}
-let qrDone = false;
-const photos = {};
-async function loadPhoto(el) {
-  const id = el.dataset.photo; if (!id) { el.textContent = '沒有照片'; return; }
-  try {
-    if (!photos[id]) photos[id] = (await api({ action: 'photo', file: id })).src;
-    el.innerHTML = `<img src="${esc(photos[id])}" alt="還書照片">`;
-  } catch (e) { el.textContent = '照片載入失敗'; }
-}
-async function confirmLoans(loans, found) {
-  $('pmsg').className = 'msg'; $('pmsg').textContent = '處理中…';
-  try {
-    const d = await api({ action: 'confirm', loans, found });
-    $('pmsg').className = 'msg ok'; $('pmsg').textContent = found ? `已確認 ${d.done.join('、')}，已恢復在架上。` : `${d.done.join('、')} 已改回借出中，並寄信通知借閱人。`;
-    await refreshAfter($('pmsg'));
-  } catch (e) { $('pmsg').className = 'msg err'; $('pmsg').textContent = e.message; if (data) draw(); }
-}
-// 多筆申請時，依序建議 C001、C002…（實際以核准當下為準，重複會被擋下）
-function bump(code, n) { const m = String(code).match(/^(.*?)(\d+)$/); return m ? m[1] + String(Number(m[2]) + n).padStart(m[2].length, '0') : code; }
-async function decide(app, ok, btn) {
-  const msg = $('amsg'); msg.className = 'msg'; msg.textContent = '處理中…';
-  btn.closest('.ac').querySelectorAll('button').forEach(b => b.disabled = true);
-  try {
-    if (ok) {
-      const code = document.querySelector(`[data-code="${CSS.escape(app)}"]`).value.trim().toUpperCase();
-      const d = await api({ action: 'approve', app, code });
-      msg.className = 'msg ok'; msg.textContent = `已核准 ${d.name}，代號 ${d.code}，${d.mailed === false ? '但通知信還沒寄出，系統會自動補寄。' : '借閱碼已寄出。'}`;
-    } else {
-      const d = await api({ action: 'reject', app });
-      msg.className = 'msg ok'; msg.textContent = `已拒絕 ${d.done.join('、')} 的申請。`;
-    }
-    await refreshAfter(msg);
-  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; btn.closest('.ac').querySelectorAll('button').forEach(b => b.disabled = false); }
-}
-async function giveBack(ids, msgEl) {
-  msgEl.className = 'msg'; msgEl.textContent = '處理中…';
-  try {
-    const d = await api({ action: 'return', ids });
-    msgEl.className = 'msg ok'; msgEl.textContent = `已歸還 ${d.returned.join('、')}，${d.mailed === false ? '通知信會晚一點補寄。' : '已寄信通知借閱人。'}`;
-    if (d.missing && d.missing.length) { msgEl.className = 'msg err'; msgEl.textContent += `找不到 ${d.missing.join('、')} 的借出紀錄，請確認登錄號。`; }
-    await refreshAfter(msgEl);
-    return d;
-  } catch (e) { msgEl.className = 'msg err'; msgEl.textContent = e.message; if (data) draw(); return null; }
-}
-$('login').addEventListener('submit', async e => {
-  e.preventDefault(); $('lmsg').className = 'msg'; $('lmsg').textContent = '登入中…';
-  try { at = (await api({ action: 'adminLogin', pw: $('pw').value })).at; $('pw').value = ''; sessionStorage.setItem('clab-admin-at', at); await refresh(); $('lmsg').textContent = ''; $('login').hidden = true; $('app').hidden = false; $('rid').focus(); }
-  catch (err) { $('lmsg').className = 'msg err'; $('lmsg').textContent = err.message; }
-});
-$('ret').addEventListener('submit', e => {
-  e.preventDefault();
-  const ids = $('rid').value.split(/[\s,，、]+/).map(x => x.trim()).filter(Boolean);
-  const btn = e.target.querySelector('button');
-  if (!ids.length || btn.disabled) return;
-  btn.disabled = true;
-  // 失敗或找不到的登錄號留在格子裡，方便修改後再送一次
-  giveBack(ids, $('rmsg')).then(d => { btn.disabled = false; if (d) $('rid').value = (d.missing || []).join(' '); $('rid').focus(); });
-});
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-ret]'); if (b) { b.disabled = true; giveBack([b.dataset.ret], $('rmsg')); }
-  const ap = e.target.closest('[data-approve]'); if (ap) decide(ap.dataset.approve, true, ap);
-  const rj = e.target.closest('[data-reject]'); if (rj && confirm('確定要拒絕這筆申請嗎？拒絕後不會通知對方，也不能復原。')) decide(rj.dataset.reject, false, rj);
-  const ok = e.target.closest('[data-ok]'); if (ok) { ok.disabled = true; confirmLoans([ok.dataset.ok], true); }
-  const no = e.target.closest('[data-no]'); if (no) { no.disabled = true; confirmLoans([no.dataset.no], false); }
-  if (e.target.id === 'logout') { const t = at; toLogin(); if (t) ClabBorrow.post({ action: 'adminLogout', at: t }).catch(() => {}); }
-  if (e.target.id === 'ok-all' && data && confirm(`確定 ${(data.pending || []).length} 件都在還書箱裡嗎？`)) confirmLoans((data.pending || []).map(l => l.loan), true);
-  const ph = e.target.closest('.ph img'); if (ph) { $('zoom').querySelector('img').src = ph.src; $('zoom').classList.add('on'); }
-  if (e.target.closest('#zoom')) $('zoom').classList.remove('on');
-  if (e.target.id === 't-all' || e.target.id === 't-late') { onlyLate = e.target.id === 't-late'; $('t-all').setAttribute('aria-pressed', !onlyLate); $('t-late').setAttribute('aria-pressed', onlyLate); draw(); }
-  if (e.target.id === 'reload') { const m = $('rmsg'); m.className = 'msg'; m.textContent = '更新中…'; refresh().then(() => { m.textContent = ''; }, err => { m.className = 'msg err'; m.textContent = err.message; }); }
-});
-$('filt').addEventListener('input', () => data && draw());
-// 重新整理頁面時沿用登入；只有登入真的過期才登出，一時連不上就請管理員再試
-if (at) {
-  $('lmsg').textContent = '讀取中…';
-  refresh().then(() => { $('lmsg').textContent = ''; $('login').hidden = true; $('app').hidden = false; })
-    .catch(e => { if (!e.adminExpired) { $('lmsg').className = 'msg err'; $('lmsg').textContent = e.message + '（重新整理這個頁面即可，不用重新登入）'; } });
-}
-</script>
+<script src="admin.js"></script>
 </body>
 </html>

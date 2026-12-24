@@ -353,7 +353,9 @@ const COLOR = Object.fromEntries(CATS.map(c => [c[0], c]));
 const PAGE = 60;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\s\-‐–—:：．.、，,;；·・\/／()（）「」『』《》〈〉!！?？#&]/g, '');
+const norm = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\s\-‐–—:：．.、，,;；·・\/／()（）「」『』《》〈〉!！?？#&]/g, '').replace(/臺/g, '台');
+// 關鍵字用空白分開，每個字詞都要符合（順序不拘）
+const terms = q => [...new Set(String(q || '').split(/\s+/).map(norm).filter(Boolean))];
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -370,7 +372,7 @@ function fromRows(fields, rows) {
     const o = {};
     idx.forEach((k, i) => { if (k) o[k] = String(r[i] ?? '').trim(); });
     return o;
-  }).filter(o => o.title).map(o => {
+  }).filter(o => o.title && o.status !== '遺失').map(o => {
     // 試算表沒填的本期主題與簡介，用 issues.json（取自雜誌官網）補上；試算表有填就以試算表為準
     const ex = o.cat === '期刊' && ISSUES[o.id];
     if (ex) {
@@ -494,13 +496,12 @@ function observe(root) { root.querySelectorAll('.cv[data-i]').forEach(el => cove
 /* ---------- pieces ---------- */
 // 標亮用和搜尋相同的比對方式（忽略空白、標點、全形半形與大小寫）
 function hl(text) {
-  const s = String(text || ''), q = norm(state.q);
-  if (!q) return esc(s);
+  const s = String(text || ''), qs = terms(state.q);
+  if (!qs.length) return esc(s);
   const chars = [...s]; let ns = ''; const at = [];
   chars.forEach((c, i) => { const n = norm(c); for (let k = 0; k < n.length; k++) at.push(i); ns += n; });
   const marks = new Array(chars.length).fill(false);
-  let j = 0;
-  while ((j = ns.indexOf(q, j)) > -1) { for (let k = at[j]; k <= at[j + q.length - 1]; k++) marks[k] = true; j += q.length; }
+  for (const q of qs) { let j = 0; while ((j = ns.indexOf(q, j)) > -1) { for (let k = at[j]; k <= at[j + q.length - 1]; k++) marks[k] = true; j += q.length; } }
   let out = '', on = false;
   chars.forEach((c, i) => { if (marks[i] !== on) { out += marks[i] ? '<mark>' : '</mark>'; on = marks[i]; } out += esc(c); });
   return out + (on ? '</mark>' : '');
@@ -564,7 +565,7 @@ function renderRecent() {
 const skey = o => o.series || o.title;
 const topicOf = k => TOPIC[k] || '未分類';
 function base(skip) {
-  const q = norm(state.q), J = state.mode === 'journal';
+  const qs = terms(state.q), J = state.mode === 'journal';
   return items.filter(o =>
     (J ? o.cat === '期刊' : o.cat !== '期刊') &&
     (J || skip === 'cat' || !state.cat || o.cat === state.cat) &&
@@ -574,7 +575,7 @@ function base(skip) {
     (J || skip === 'tag' || !state.tag || o.tagl.includes(state.tag)) &&
     (J || skip === 'zone' || !state.zone || (state.zone === '-' ? !zoneOf(o) : zoneOf(o) === state.zone)) &&
     (skip === 'ds' || !state.ds || !!(o.desc || o.theme)) &&
-    (!q || o.hay.includes(q)));
+    qs.every(q => o.hay.includes(q)));
 }
 const CMP = {
   reg: (a, b) => (b.reg || '').localeCompare(a.reg || '') || b.id.localeCompare(a.id, 'en', { numeric: true }),
@@ -655,7 +656,7 @@ function render() {
     per = state.view === 'shelf' ? PAGE * 3 : PAGE; left = list.length - state.shown; more = `顯示更多（還有 ${left.toLocaleString()} 件）`;
   }
   $('list').innerHTML = html || '<p class="none">找不到符合的館藏。試試較短的關鍵字，或清除篩選條件。</p>';
-  const nq = norm(state.q), other = nq ? items.filter(o => (J ? o.cat !== '期刊' : o.cat === '期刊') && o.hay.includes(nq)).length : 0;
+  const nq = terms(state.q), other = nq.length ? items.filter(o => (J ? o.cat !== '期刊' : o.cat === '期刊') && nq.every(q => o.hay.includes(q))).length : 0;
   $('xhint').hidden = !other;
   if (other) $('xhint').innerHTML = `<button type="button" id="x-mode">${J ? `「查書」裡有 ${other.toLocaleString()} 件符合 →` : `「查期刊」裡有 ${other.toLocaleString()} 期符合 →`}</button>`;
   $('more').hidden = left <= 0; $('more').textContent = more; $('more').dataset.per = per;
@@ -753,9 +754,15 @@ function locBlock(o) {
 
 /* ---------- detail ---------- */
 let lastFocus = null;
-function openDetail(i) {
+// 打開詳情時多記一筆瀏覽紀錄，按「上一頁」就會關掉詳情，而不是離開網站。
+// layer：目前這筆紀錄下面已經有一筆清單。按 × 關閉後會留著給下一本用，不會越積越多。
+let layer = false;
+function openDetail(i, keep) {
   const o = items[i]; if (!o) return;
-  if (!$('ov').classList.contains('on')) lastFocus = document.activeElement;
+  if (!$('ov').classList.contains('on')) {
+    lastFocus = document.activeElement;
+    if (!layer && !keep) { try { history.pushState(null, '', location.href); layer = true; } catch (e) {} }
+  }
   cur = i;
   const rows = [['登錄號', o.id], ['館藏類別', o.cat], ['期刊系列', o.series], ['期數', o.issue], ['作者', o.author], ['出版單位', o.pub],
     ['出版日期', o.pdate], [o.cat === '期刊' ? 'ISSN' : 'ISBN', o.isbn], ['語言', o.lang], ['附件', o.att], ['登錄日期', o.reg]].filter(r => r[1]);
@@ -785,6 +792,13 @@ function syncInert() {
 }
 function step(d) { const k = nav.indexOf(cur) + d; if (k >= 0 && k < nav.length) openDetail(nav[k]); }
 function closeDetail() { $('ov').classList.remove('on'); syncInert(); cur = -1; saveURL(); if (lastFocus) lastFocus.focus(); }
+addEventListener('popstate', () => {
+  if (new URLSearchParams(location.hash.slice(1)).get('book')) { layer = true; return; } // 按「下一頁」回到詳情，由 hashchange 打開
+  const ov = $('ov').classList.contains('on');
+  layer = false;
+  if ($('bo').classList.contains('on') && ov) { closeBo(); history.pushState(null, '', location.href); layer = true; saveURL(); return; } // 先關借書視窗，留在詳情
+  if (ov) closeDetail(); else if (items.length) saveURL();
+});
 
 /* ---------- tilt ---------- */
 let tilted = null;
@@ -880,6 +894,10 @@ async function liveStatus() {
   try {
     const d = await ClabBorrow.status();
     if (d.limit) { LIMIT_TXT = `每人最多借 ${d.limit} 件，借期${d.months === 1 ? '一' : ' ' + d.months + ' '}個月`; borrowNote(); }
+    // 書架分段以試算表「放置區段」分頁為準；沒填的才用 locations.json
+    if (d.shelves) { LOCS = { ...LOCS, starts: { ...LOCS.starts, ...d.shelves.starts }, E: d.shelves.E || LOCS.E }; zoneLists = null; }
+    // 新期刊的主題分類來自「期刊系列索引」分頁；topics.json 已有的不變
+    for (const [k, t] of Object.entries(d.topics || {})) if (!TOPIC[k]) { TOPIC[k] = t; (TOPICS[t] = TOPICS[t] || []).push(k); }
     if (before !== changed) return;
     const due = Object.fromEntries(d.loans.map(l => [l.id, l]));
     items.forEach(o => {
@@ -1083,7 +1101,7 @@ function borrowNote() {
 
 addEventListener('hashchange', () => {
   const p = new URLSearchParams(location.hash.slice(1)), b = p.get('book'), r = p.get('ret');
-  if (b) { const i = items.findIndex(o => o.id === b); if (i > -1 && i !== cur) openDetail(i); }
+  if (b) { const i = items.findIndex(o => o.id === b); if (i > -1 && i !== cur) openDetail(i, true); }
   if (r && API) openReturn(r);
   else if (p.has('apply') && API) applyForm();
 });
@@ -1099,7 +1117,7 @@ load().then(() => {
   requestAnimationFrame(() => requestAnimationFrame(() => $('hero').classList.add('in')));
   setTimeout(introDone, reduce ? 0 : 2200);
   renderRecent(); render();
-  if (book) { const i = items.findIndex(o => o.id === book); if (i > -1) openDetail(i); }
+  if (book) { const i = items.findIndex(o => o.id === book); if (i > -1) openDetail(i, true); }
   liveStatus();
   if (RET && API) openReturn(RET);
   else if (APPLY && API) applyForm();

@@ -55,5 +55,7 @@
   // 注音輸入法常打出全形英數字，送出前先轉半形
   const code = v => String(v || '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
   const pin = v => String(v || '').normalize('NFKC').trim();
-  window.ClabBorrow = { API, post, status, session, code, pin };
+  // 館藏貼紙的 QR code 是網址（…/#book=A0123），掃描後只取出登錄號
+  const bookId = v => { const m = String(v || '').match(/[#&?]book=([^&\s]+)/i); if (!m) return v; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } };
+  window.ClabBorrow = { API, bookId, post, status, session, code, pin };
 })();

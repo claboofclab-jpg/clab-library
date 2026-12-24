@@ -65,7 +65,7 @@ async function load() {
   if (url) try { const r = await fetch(url, { cache: 'no-store' }); if (r.ok) { const a = parseCSV(await r.text()); fields = a[0]; rows = a.slice(1); } } catch (e) {}
   if (!rows) { const d = await (await fetch('data.json')).json(); fields = d.fields; rows = d.rows; }
   const ix = n => fields.indexOf(n);
-  items = rows.map(r => ({ id: String(r[ix('登錄號')] || '').trim(), title: String(r[ix('題名')] || '').trim(), issue: String(r[ix('期數')] || '').trim(), cat: String(r[ix('館藏類別')] || '').trim() })).filter(o => o.id && o.title);
+  items = rows.map(r => ({ id: String(r[ix('登錄號')] || '').trim(), title: String(r[ix('題名')] || '').trim(), issue: String(r[ix('期數')] || '').trim(), cat: String(r[ix('館藏類別')] || '').trim() })).filter((o, k) => o.id && o.title && String(rows[k][ix('館藏狀態')] || '').trim() !== '遺失');
   [...new Set(items.map(o => o.cat))].forEach(c => $('cat').insertAdjacentHTML('beforeend', `<option>${esc(c)}</option>`));
   $('msg').textContent = `已讀取 ${items.length.toLocaleString()} 件館藏。`;
 }
