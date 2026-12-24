@@ -358,7 +358,7 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let items = [], updated = '', LOCAL = {}, nav = [], cur = -1;
+let items = [], updated = '', LOCAL = {}, ISSUES = {}, nav = [], cur = -1;
 const state = { mode: 'journal', q: '', cat: '', topic: '', st: '', cv: '', tag: '', ds: '', zone: '', sort: 'reg', jsort: 'freq', view: 'cover', shown: PAGE };
 let TOPICS = {}, TOPIC = {};
 const hasCv = o => !!(o.cover || LOCAL[o.id]);
@@ -371,6 +371,12 @@ function fromRows(fields, rows) {
     idx.forEach((k, i) => { if (k) o[k] = String(r[i] ?? '').trim(); });
     return o;
   }).filter(o => o.title).map(o => {
+    // 試算表沒填的本期主題與簡介，用 issues.json（取自雜誌官網）補上；試算表有填就以試算表為準
+    const ex = o.cat === '期刊' && ISSUES[o.id];
+    if (ex) {
+      if (!o.theme && ex.theme) o.theme = ex.theme;
+      if (!o.desc && ex.desc) { o.desc = ex.desc; o.dsrc = ex.src; }
+    }
     o.isbnc = (o.isbn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
     o.reg = normDate(o.reg);
     o.off = /不在架上|借出/.test(o.status || '');
@@ -398,6 +404,7 @@ function parseCSV(t) {
 }
 async function load() {
   try { const c = await fetch('covers.json'); if (c.ok) LOCAL = await c.json(); } catch (e) {}
+  try { const c = await fetch('issues.json'); if (c.ok) ISSUES = await c.json(); } catch (e) {}
   try { const c = await fetch('topics.json'); if (c.ok) TOPICS = await c.json(); } catch (e) {}
   try { const c = await fetch('locations.json'); if (c.ok) LOCS = await c.json(); } catch (e) {}
   for (const [t, list] of Object.entries(TOPICS)) for (const k of list) TOPIC[k] = t;
@@ -519,7 +526,7 @@ function spine(o) {
 
 /* ---------- hero wall ---------- */
 function buildWall() {
-  const srcs = Object.values(LOCAL);
+  const srcs = Object.values(LOCAL).filter(p => !/^https?:/.test(p));
   if (!srcs.length) return;
   let s = 20261210; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
   const W = $('hero').clientWidth;
