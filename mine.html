@@ -81,7 +81,13 @@ button.link{background:none;border:0;color:var(--acc);padding:0 6px;min-height:4
     <p class="msg" id="rmsg" role="status"></p>
   </form>
 
+  <div class="panel" id="loadp" hidden>
+    <p class="msg" id="gmsg" role="status" style="margin-top:0"></p>
+    <p id="retry" style="margin:12px 0 0" hidden><button type="button" id="again">再試一次</button> <button class="ghost" type="button" id="relog">用別的帳號登入</button></p>
+  </div>
+
   <div id="app" hidden>
+    <p class="msg" id="amsg" role="status" style="margin:0 0 10px"></p>
     <div class="who"><span><b id="who-name"></b>　<span id="who-code" style="color:var(--mute)"></span></span>
       <span><button class="ghost" id="reload" type="button">重新整理</button> <button class="ghost" id="to-chg" type="button">更換借閱碼</button> <button class="ghost" id="logout" type="button">登出</button></span></div>
     <form class="panel" id="chg" hidden>
@@ -101,38 +107,23 @@ button.link{background:none;border:0;color:var(--acc);padding:0 6px;min-height:4
     <section class="panel"><h2>借閱中</h2><ul class="loans" id="out"></ul>
       <p class="note">還書：把書放進圖書室的還書箱，用手機掃箱子上的 QR code，選書、拍照就完成。</p></section>
     <section class="panel"><h2>借閱紀錄</h2><ul class="loans" id="hist"></ul></section>
-    <p class="msg" id="amsg" role="status"></p>
   </div>
 </div>
 <script src="config.js"></script>
+<script src="borrow-api.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const API = String((window.LIBRARY_CONFIG || {}).borrowApiUrl || '').trim();
-const BAD_LOGIN = /借閱碼不正確|登入已失效/;
-const ERR = e => e.message === 'Failed to fetch' ? '連不上借閱系統，請稍後再試。' : e.message;
-// 和首頁共用登入：勾「記住我」存在這台裝置（localStorage），沒勾只存在這個分頁（sessionStorage）。只存系統發的登入憑證，不存借閱碼
-let me = null;
-try { me = JSON.parse(localStorage.getItem('clab-me') || sessionStorage.getItem('clab-me') || 'null'); } catch (e) {}
-if (me && !me.token) me = null;
-const save = () => {
-  try {
-    localStorage.removeItem('clab-me'); sessionStorage.removeItem('clab-me');
-    if (me) (me.keep === false ? sessionStorage : localStorage).setItem('clab-me', JSON.stringify(me));
-  } catch (e) {}
-};
+const { API, post: api, session } = ClabBorrow;
+// 和首頁共用登入，存取方式見 borrow-api.js
+let me = session.get();
+const save = () => { if (me) session.set(me); else session.clear(); };
 
-async function api(body) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(body) });
-  const d = await r.json();
-  if (!d.ok) throw new Error(d.error || '發生錯誤');
-  return d;
-}
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const daysTo = ymd => Math.round((new Date(ymd + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
 const bookLink = (id, title) => `<a href="./#book=${encodeURIComponent(id)}">${esc(id)}《${esc(title)}》</a>`;
-const PANES = ['login', 'forgotp', 'resetp', 'app'];
+const PANES = ['login', 'forgotp', 'resetp', 'loadp', 'app'];
 function pane(id) { PANES.forEach(p => { $(p).hidden = p !== id; }); const f = $(id).querySelector('input'); if (f && id !== 'app') f.focus(); }
 const say = (el, txt, cls) => { el.className = 'msg' + (cls ? ' ' + cls : ''); el.textContent = txt; };
 let pinLeft = null;
@@ -167,32 +158,52 @@ async function load(c, msgEl) {
     show(d);
     return true;
   } catch (e) {
-    say(msgEl, ERR(e), 'err');
-    if (BAD_LOGIN.test(e.message) && me) { me = null; save(); pane('login'); say($('lmsg'), '登入已失效，請重新登入。', 'err'); }
+    say(msgEl, e.message, 'err');
+    if (e.expired) expired(c.token);
     return false;
   }
+}
+// 登入失效：清掉舊憑證，回到登入畫面。其他分頁剛重新登入過的話，直接改用新的
+function expired(token) {
+  session.drop(token);
+  me = session.get();
+  if (me && me.token !== token) { open(); return; }
+  me = null; $('chg').hidden = true;
+  pane('login'); say($('lmsg'), '登入已失效，請重新登入。', 'err');
+}
+// 用已存的登入開啟：先顯示「查詢中」，連不上時顯示原因和「再試一次」，不要顯示空的借閱清單
+async function open() {
+  me = session.get();
+  if (!me) { pane('login'); return; }
+  pane('loadp'); $('retry').hidden = true;
+  if (!await load({ token: me.token }, $('gmsg')) && !$('loadp').hidden) $('retry').hidden = false;
 }
 const busy = (f, on) => f.querySelectorAll('button').forEach(b => { b.disabled = on; });
 
 $('login').addEventListener('submit', async e => {
   e.preventDefault();
   const rem = $('rem').checked;
-  const c = { code: $('code').value.trim().toUpperCase(), pin: $('pin').value.trim(), remember: rem, session: !rem };
+  const c = { code: ClabBorrow.code($('code').value), pin: ClabBorrow.pin($('pin').value), remember: rem, session: !rem };
   if (!c.code || !c.pin) { say($('lmsg'), '請輸入代號與借閱碼。', 'err'); return; }
   busy(e.target, true);
   if (await load(c, $('lmsg'))) $('pin').value = '';
   busy(e.target, false);
 });
-$('reload').addEventListener('click', () => { if (me) load({ token: me.token }, $('amsg')); else pane('login'); });
+$('reload').addEventListener('click', async e => {
+  me = session.get();
+  if (!me) { pane('login'); return; }
+  e.target.disabled = true; await load({ token: me.token }, $('amsg')); e.target.disabled = false;
+});
+$('again').addEventListener('click', open);
+$('relog').addEventListener('click', () => $('logout').click());
 $('logout').addEventListener('click', () => {
-  const t = me && me.token; me = null; save();
-  if (t) api({ action: 'logout', token: t }).catch(() => {});
+  me = null; session.logout();
   $('code').value = ''; $('rem').checked = false; $('chg').hidden = true; say($('lmsg'), ''); say($('amsg'), ''); pane('login');
 });
 
 /* 忘記借閱碼 */
 $('to-forgot').addEventListener('click', () => { $('who').value = $('code').value.trim(); say($('fmsg'), ''); pane('forgotp'); });
-document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', location.pathname); pane('login'); }));
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', location.pathname); open(); }));
 $('forgotp').addEventListener('submit', async e => {
   e.preventDefault();
   const who = $('who').value.trim();
@@ -200,16 +211,18 @@ $('forgotp').addEventListener('submit', async e => {
   busy(e.target, true); say($('fmsg'), '寄送中…');
   try {
     await api({ action: 'forgot', who });
-    say($('fmsg'), '如果這個代號或 Email 有借閱帳號，重設連結已經寄到帳號的信箱（30 分鐘內有效）。沒收到請看看垃圾郵件匣，或洽圖書館管理員。', 'ok');
-  } catch (err) { say($('fmsg'), ERR(err), 'err'); }
+    say($('fmsg'), '如果這個代號或 Email 有借閱帳號，重設連結已經寄到帳號的信箱（30 分鐘內有效）。沒收到請先看看垃圾郵件匣；10 分鐘內重複申請不會再寄一封，每人每天最多 3 封。還是不行請洽圖書館管理員。', 'ok');
+  } catch (err) { say($('fmsg'), err.message, 'err'); }
   busy(e.target, false);
 });
 
 /* 用信裡的連結重設 */
+const PIN_OK = /^[A-Za-z0-9]{6,20}$/, PIN_TXT = '新借閱碼請用 6–20 個英文字母或數字，不能有空格或符號。';
 let RESET = '';
 $('resetp').addEventListener('submit', async e => {
   e.preventDefault();
-  const a = $('rnew').value, b = $('rnew2').value;
+  const a = ClabBorrow.pin($('rnew').value), b = ClabBorrow.pin($('rnew2').value);
+  if (!PIN_OK.test(a)) { say($('rmsg'), PIN_TXT, 'err'); return; }
   if (a !== b) { say($('rmsg'), '兩次輸入的新借閱碼不一樣。', 'err'); return; }
   busy(e.target, true); say($('rmsg'), '設定中…');
   try {
@@ -219,7 +232,10 @@ $('resetp').addEventListener('submit', async e => {
     me = null; save();
     pane('login'); $('code').value = d.code || ''; $('pin').focus();
     say($('lmsg'), '借閱碼已重設，請用新的借閱碼登入。', 'ok');
-  } catch (err) { say($('rmsg'), ERR(err), 'err'); }
+  } catch (err) {
+    if (/連結已失效/.test(err.message)) { RESET = ''; history.replaceState(null, '', location.pathname); pane('forgotp'); say($('fmsg'), '這個重設連結已經用過或過期了，請重新申請一次。', 'err'); }
+    else say($('rmsg'), err.message, 'err');
+  }
   busy(e.target, false);
 });
 
@@ -232,10 +248,13 @@ $('to-chg').addEventListener('click', () => {
 $('chg-x').addEventListener('click', () => { $('chg').hidden = true; });
 $('chg').addEventListener('submit', async e => {
   e.preventDefault();
-  const o = $('cold').value.trim(), a = $('cnew').value, b = $('cnew2').value;
+  const o = ClabBorrow.pin($('cold').value), a = ClabBorrow.pin($('cnew').value), b = ClabBorrow.pin($('cnew2').value);
   if (!o) { say($('cmsg'), '請輸入目前的借閱碼。', 'err'); return; }
+  if (!PIN_OK.test(a)) { say($('cmsg'), PIN_TXT, 'err'); return; }
   if (a !== b) { say($('cmsg'), '兩次輸入的新借閱碼不一樣。', 'err'); return; }
+  me = session.get();
   if (!me) { pane('login'); return; }
+  const used = me.token;
   busy(e.target, true); say($('cmsg'), '更換中…');
   try {
     const keep = me.keep !== false;
@@ -245,11 +264,11 @@ $('chg').addEventListener('submit', async e => {
     else { me = null; save(); }
     ['cold', 'cnew', 'cnew2'].forEach(id => { $(id).value = ''; });
     $('chg').hidden = true; say($('cmsg'), '');
-    say($('amsg'), `借閱碼已更換，確認信已寄到你的信箱。這個月還可以換 ${d.left} 次。`, 'ok');
+    say($('amsg'), `借閱碼已更換，${d.mailed === false ? '確認信會晚一點補寄' : '確認信已寄到你的信箱'}。這個月還可以換 ${d.left} 次。`, 'ok');
     if (!me) { pane('login'); $('code').value = d.code; }
   } catch (err) {
-    say($('cmsg'), ERR(err), 'err');
-    if (/登入已失效/.test(err.message)) { me = null; save(); pane('login'); }
+    say($('cmsg'), err.message, 'err');
+    if (err.expired) expired(used);
   }
   busy(e.target, false);
 });
@@ -261,10 +280,10 @@ function route() {
   return false;
 }
 addEventListener('hashchange', () => { if (API) route(); });
+addEventListener('storage', () => { const m = session.get(); if (!$('app').hidden && !m) { me = null; $('chg').hidden = true; pane('login'); say($('lmsg'), '你已在另一個分頁登出。'); } else me = m; });
 if (!API) { $('login').hidden = false; $('login').innerHTML = '<p class="empty">借閱功能尚未開放。</p>'; }
 else if (route()) {}
-else if (me) { load({ token: me.token }, $('amsg')).then(ok => { if (!ok && me) pane('app'); }); }
-else pane('login');
+else open();
 </script>
 </body>
 </html>

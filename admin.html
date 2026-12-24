@@ -68,6 +68,8 @@ details.panel summary{font-weight:700;cursor:pointer;min-height:32px}
   </form>
 
   <div id="app" hidden>
+    <div class="row" style="justify-content:flex-end;margin:0 0 12px"><button class="ghost" id="logout" type="button">登出</button></div>
+    <p class="panel err" id="mailwarn" role="status" hidden></p>
     <section class="panel" id="apps-p" hidden>
       <h2>借閱帳號申請<span id="n-apps" style="color:var(--off)"></span></h2>
       <p style="margin:0 0 12px;color:var(--mute)">確認是同事後按「核准」：系統會加進借閱人名冊，並把代號和借閱碼寄給對方。代號可以先改再核准。不認識或可疑的申請按「拒絕」，不會寄信給對方，30 天後自動刪除。</p>
@@ -105,28 +107,36 @@ details.panel summary{font-weight:700;cursor:pointer;min-height:32px}
   <div id="zoom"><img alt="還書照片放大"></div>
 </div>
 <script src="config.js"></script>
+<script src="borrow-api.js"></script>
 <script src="qrcode.min.js"></script>
 <script>
-const API = String((window.LIBRARY_CONFIG || {}).borrowApiUrl || '').trim();
+const API = ClabBorrow.API;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let at = sessionStorage.getItem('clab-admin-at') || '', data = null, onlyLate = false;
 try { sessionStorage.removeItem('clab-admin'); } catch (e) {}
 async function api(body) {
   if (!API) throw new Error('config.js 還沒有填 borrowApiUrl');
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ at }, body)) });
-  const d = await r.json();
-  if (!d.ok) {
-    if (/登入已過期/.test(d.error || '')) { at = ''; sessionStorage.removeItem('clab-admin-at'); $('login').hidden = false; $('app').hidden = true; }
-    throw new Error(d.error || '發生錯誤');
-  }
-  return d;
+  try { return await ClabBorrow.post(Object.assign({ at }, body)); }
+  catch (e) { if (e.adminExpired) { toLogin('登入已過期，請重新登入。'); } throw e; }
+}
+function toLogin(txt) {
+  at = ''; data = null; sessionStorage.removeItem('clab-admin-at');
+  $('login').hidden = false; $('app').hidden = true;
+  $('lmsg').className = 'msg' + (txt ? ' err' : ''); $('lmsg').textContent = txt || '';
+}
+// 動作已經成功、只是清單沒更新到時，不能把成功訊息蓋成失敗
+async function refreshAfter(msgEl) {
+  try { await refresh(); } catch (e) { if (!e.adminExpired) msgEl.textContent += '（清單沒有更新成功，請按「重新整理」）'; }
 }
 async function refresh() {
   data = await api({ action: 'adminList' });
   draw();
 }
 function draw() {
+  const M = data.mails || {};
+  $('mailwarn').hidden = !(M.left || M.failed);
+  $('mailwarn').textContent = [M.left ? `有 ${M.left} 封通知信還沒寄出，系統會自動補寄。` : '', M.failed ? `有 ${M.failed} 封信一直寄不出去，請到借閱管理試算表的「待寄信件」分頁檢查 Email。` : ''].join('');
   const q = $('filt').value.trim().toLowerCase();
   const list = data.loans.filter(l => (!onlyLate || l.overdue) && (!q || [l.id, l.title, l.name, l.code].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due));
@@ -171,8 +181,8 @@ async function confirmLoans(loans, found) {
   try {
     const d = await api({ action: 'confirm', loans, found });
     $('pmsg').className = 'msg ok'; $('pmsg').textContent = found ? `已確認 ${d.done.join('、')}，已恢復在架上。` : `${d.done.join('、')} 已改回借出中，並寄信通知借閱人。`;
-    await refresh();
-  } catch (e) { $('pmsg').className = 'msg err'; $('pmsg').textContent = e.message; }
+    await refreshAfter($('pmsg'));
+  } catch (e) { $('pmsg').className = 'msg err'; $('pmsg').textContent = e.message; if (data) draw(); }
 }
 // 多筆申請時，依序建議 C001、C002…（實際以核准當下為準，重複會被擋下）
 function bump(code, n) { const m = String(code).match(/^(.*?)(\d+)$/); return m ? m[1] + String(Number(m[2]) + n).padStart(m[2].length, '0') : code; }
@@ -183,46 +193,58 @@ async function decide(app, ok, btn) {
     if (ok) {
       const code = document.querySelector(`[data-code="${CSS.escape(app)}"]`).value.trim().toUpperCase();
       const d = await api({ action: 'approve', app, code });
-      msg.className = 'msg ok'; msg.textContent = `已核准 ${d.name}，代號 ${d.code}，借閱碼已寄出。`;
+      msg.className = 'msg ok'; msg.textContent = `已核准 ${d.name}，代號 ${d.code}，${d.mailed === false ? '但通知信還沒寄出，系統會自動補寄。' : '借閱碼已寄出。'}`;
     } else {
       const d = await api({ action: 'reject', app });
       msg.className = 'msg ok'; msg.textContent = `已拒絕 ${d.done.join('、')} 的申請。`;
     }
-    await refresh();
+    await refreshAfter(msg);
   } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; btn.closest('.ac').querySelectorAll('button').forEach(b => b.disabled = false); }
 }
 async function giveBack(ids, msgEl) {
   msgEl.className = 'msg'; msgEl.textContent = '處理中…';
   try {
     const d = await api({ action: 'return', ids });
-    msgEl.className = 'msg ok'; msgEl.textContent = `已歸還 ${d.returned.join('、')}，已寄信通知借閱人。`;
-    await refresh();
-  } catch (e) { msgEl.className = 'msg err'; msgEl.textContent = e.message; }
+    msgEl.className = 'msg ok'; msgEl.textContent = `已歸還 ${d.returned.join('、')}，${d.mailed === false ? '通知信會晚一點補寄。' : '已寄信通知借閱人。'}`;
+    if (d.missing && d.missing.length) { msgEl.className = 'msg err'; msgEl.textContent += `找不到 ${d.missing.join('、')} 的借出紀錄，請確認登錄號。`; }
+    await refreshAfter(msgEl);
+    return d;
+  } catch (e) { msgEl.className = 'msg err'; msgEl.textContent = e.message; if (data) draw(); return null; }
 }
 $('login').addEventListener('submit', async e => {
   e.preventDefault(); $('lmsg').className = 'msg'; $('lmsg').textContent = '登入中…';
-  try { at = (await api({ action: 'adminLogin', pw: $('pw').value })).at; $('pw').value = ''; sessionStorage.setItem('clab-admin-at', at); await refresh(); $('login').hidden = true; $('app').hidden = false; $('rid').focus(); }
+  try { at = (await api({ action: 'adminLogin', pw: $('pw').value })).at; $('pw').value = ''; sessionStorage.setItem('clab-admin-at', at); await refresh(); $('lmsg').textContent = ''; $('login').hidden = true; $('app').hidden = false; $('rid').focus(); }
   catch (err) { $('lmsg').className = 'msg err'; $('lmsg').textContent = err.message; }
 });
 $('ret').addEventListener('submit', e => {
   e.preventDefault();
-  const ids = $('rid').value.split(/[\s,，、]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
-  if (ids.length) giveBack(ids, $('rmsg')).then(() => { $('rid').value = ''; $('rid').focus(); });
+  const ids = $('rid').value.split(/[\s,，、]+/).map(x => x.trim()).filter(Boolean);
+  const btn = e.target.querySelector('button');
+  if (!ids.length || btn.disabled) return;
+  btn.disabled = true;
+  // 失敗或找不到的登錄號留在格子裡，方便修改後再送一次
+  giveBack(ids, $('rmsg')).then(d => { btn.disabled = false; if (d) $('rid').value = (d.missing || []).join(' '); $('rid').focus(); });
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ret]'); if (b) { b.disabled = true; giveBack([b.dataset.ret], $('rmsg')); }
   const ap = e.target.closest('[data-approve]'); if (ap) decide(ap.dataset.approve, true, ap);
-  const rj = e.target.closest('[data-reject]'); if (rj) decide(rj.dataset.reject, false, rj);
+  const rj = e.target.closest('[data-reject]'); if (rj && confirm('確定要拒絕這筆申請嗎？拒絕後不會通知對方，也不能復原。')) decide(rj.dataset.reject, false, rj);
   const ok = e.target.closest('[data-ok]'); if (ok) { ok.disabled = true; confirmLoans([ok.dataset.ok], true); }
   const no = e.target.closest('[data-no]'); if (no) { no.disabled = true; confirmLoans([no.dataset.no], false); }
-  if (e.target.id === 'ok-all' && data) confirmLoans((data.pending || []).map(l => l.loan), true);
+  if (e.target.id === 'logout') { const t = at; toLogin(); if (t) ClabBorrow.post({ action: 'adminLogout', at: t }).catch(() => {}); }
+  if (e.target.id === 'ok-all' && data && confirm(`確定 ${(data.pending || []).length} 件都在還書箱裡嗎？`)) confirmLoans((data.pending || []).map(l => l.loan), true);
   const ph = e.target.closest('.ph img'); if (ph) { $('zoom').querySelector('img').src = ph.src; $('zoom').classList.add('on'); }
   if (e.target.closest('#zoom')) $('zoom').classList.remove('on');
   if (e.target.id === 't-all' || e.target.id === 't-late') { onlyLate = e.target.id === 't-late'; $('t-all').setAttribute('aria-pressed', !onlyLate); $('t-late').setAttribute('aria-pressed', onlyLate); draw(); }
-  if (e.target.id === 'reload') refresh().catch(err => alert(err.message));
+  if (e.target.id === 'reload') { const m = $('rmsg'); m.className = 'msg'; m.textContent = '更新中…'; refresh().then(() => { m.textContent = ''; }, err => { m.className = 'msg err'; m.textContent = err.message; }); }
 });
 $('filt').addEventListener('input', () => data && draw());
-if (at) refresh().then(() => { $('login').hidden = true; $('app').hidden = false; }).catch(() => { at = ''; sessionStorage.removeItem('clab-admin-at'); });
+// 重新整理頁面時沿用登入；只有登入真的過期才登出，一時連不上就請管理員再試
+if (at) {
+  $('lmsg').textContent = '讀取中…';
+  refresh().then(() => { $('lmsg').textContent = ''; $('login').hidden = true; $('app').hidden = false; })
+    .catch(e => { if (!e.adminExpired) { $('lmsg').className = 'msg err'; $('lmsg').textContent = e.message + '（重新整理這個頁面即可，不用重新登入）'; } });
+}
 </script>
 </body>
 </html>
