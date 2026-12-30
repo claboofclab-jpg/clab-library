@@ -304,7 +304,7 @@ const A = {
   },
   newm() { drawer(`<h2>新增同事</h2><p class="mute">儲存後，系統會把代號和借閱碼寄給對方。</p><form id="mem" class="f"><label>姓名<input name="name" maxlength="30" required></label><label>代號 <span class="hint">3–12 個英文或數字</span><input name="member" maxlength="12" value="${esc(D.nextCode)}" autocapitalize="characters" required></label><label class="w">Email<input name="email" type="email" maxlength="100" required></label><label class="chk w"><input type="checkbox" name="admin"> 可以登入管理頁</label><div class="w b" style="margin-top:16px"><button class="go">新增並寄出借閱碼</button><span id="dm" role="status"></span></div></form>`); },
   add() {
-    drawer(`<h2>登錄新書刊</h2><form id="new" class="f"><label class="w">種類<select name="kind"><option value="新增一期">期刊：已收藏的期刊，新增一期</option><option value="新期刊">期刊：第一次收藏的新期刊</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select></label><div class="w" id="nf"></div><div class="w b" style="margin-top:16px"><button class="go">登錄並上架</button></div><p class="w msg" id="dm" role="status"></p></form>`);
+    drawer(`<h2>登錄新書刊</h2><form id="new" class="f"><label class="w">種類<select name="kind"><option value="新增一期">期刊：已收藏的期刊，新增一期</option><option value="新期刊">期刊：第一次收藏的新期刊</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select></label><p class="w" id="no"></p><div class="w" id="nf"></div><div class="w b" style="margin-top:16px"><button class="go">登錄並上架</button></div><p class="w msg" id="dm" role="status"></p></form>`);
     newForm();
   },
   useSeries(s) { const f = $('new').elements; f.kind.value = '新增一期'; newForm(); f.期刊系列.value = s; fillSeries(s); f.期數.focus(); },
@@ -333,19 +333,35 @@ function series() {
   const g = {}; books.filter(isJ).forEach(b => { if (b.期刊系列 && codeOf(b.登錄號)) (g[b.期刊系列] = g[b.期刊系列] || []).push(b); });
   return g;
 }
+// 先算出下一個館藏編號給館員看；規則和借閱系統程式的 bookAdd 相同，真正的編號以登錄成功時回傳的為準
+const PREFIX = { 圖書: 'A', 影音: 'C', '單位簡介／畫冊': 'D', 'C-LAB出版': 'E' };
+function nextNo(kind, name) {
+  let code = PREFIX[kind], width = 4;
+  if (!code) {
+    width = 3; const n = {}; if (kind === '新增一期') { books.filter(b => b.期刊系列 === name).forEach(b => { const c = codeOf(b.登錄號); if (c) n[c] = (n[c] || 0) + 1; }); code = Object.keys(n).sort((x, y) => n[y] - n[x])[0]; if (!name || !code) return ''; }
+    else { const last = books.map(b => codeOf(b.登錄號).toLowerCase()).filter(Boolean).sort().pop(), k = last ? (last.charCodeAt(2) - 97) * 26 + last.charCodeAt(3) - 97 + 1 : 0; code = 'B-' + String.fromCharCode(97 + Math.floor(k / 26), 97 + k % 26); }
+  }
+  const re = new RegExp('^' + code + '(\\d+)', 'i'); let max = 0;
+  books.forEach(b => { const m = b.登錄號.match(re); if (m && !/舊號/.test(b.登錄號) && +m[1] >= max) { max = +m[1]; width = m[1].length; } });
+  return code + String(max + 1).padStart(width, '0');
+}
+function showNo(wait) {
+  if (!$('no')) return; const f = $('new').elements, no = wait || !books ? '' : nextNo(f.kind.value, f.期刊系列 && f.期刊系列.value);
+  $('no').innerHTML = `館藏編號 <b>${esc(no || (wait || !books ? '讀取中…' : '選好期刊就會出現'))}</b> <span class="hint">自動產生，不用填</span>`;
+}
 function newForm() {
   const kind = $('new').elements.kind.value, today = D.today;
   let h = '';
   if (kind === '新增一期') h = `<label>期刊<select name="期刊系列" required>${seriesOpts('', '選擇期刊…')}</select></label><p id="last" class="hint"></p>${['期數', '出版日期', '本期主題', '題名', '出版單位', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('')}`;
   else if (kind === '新期刊') h = `<label>期刊名稱<input name="期刊系列" autocomplete="off" required></label><div id="near" class="w" role="status"></div><label>主題分類<select name="_topic" required><option value="">選擇主題…</option>${[...new Set(Object.values(topics))].map(t => `<option>${esc(t)}</option>`).join('')}</select></label>` + ['期數', '出版日期', '本期主題', '出版單位', 'ISBN／ISSN', '主題標籤', '語言'].map(x => field(x, '', '')).join('');
   else h = ['題名', '作者', '出版單位', '出版日期', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('') + field('簡介', 'area', '');
-  $('nf').innerHTML = h + field('封面網址', '', '') + field('登錄日期', '', today) + lists();
+  $('nf').innerHTML = h + field('封面網址', '', '') + field('登錄日期', '', today) + lists(); showNo();
 }
 const setVal = (el, v) => { if (el.closest('.dt')) { setDate(el.closest('.dt'), v); return; } if (el.name === '語言') v = lang(v); if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); el.value = v; };
 function fillSeries(name) {
   const l = (series()[name] || []).slice().sort((a, b) => a.登錄號.localeCompare(b.登錄號, 'en', { numeric: true })).pop(), f = $('new').elements;
   ['出版單位', 'ISBN／ISSN', '語言', '主題標籤'].forEach(h => { setVal(f[h], l ? l[h] || '' : ''); });
-  f.題名.value = l ? name : ''; $('last').textContent = l ? `上一期：${l.期數 || l.題名}（${l.登錄號}）` : '';
+  f.題名.value = l ? name : ''; $('last').textContent = l ? `上一期：${l.期數 || l.題名}（${l.登錄號}）` : ''; showNo();
 }
 // 新期刊的名稱和已收藏的相近時，直接提供改用的按鈕
 function near(v) {
@@ -363,7 +379,7 @@ async function submitNew(f) {
     if (d.ask) { force = sign; m.className = 'w msg err'; m.textContent = `${d.ask}。確定是另一本的話，再按一次「登錄並上架」。`; }
     else {
       force = ''; if (kind === '新增一期') { ['期數', '出版日期', '本期主題', '封面網址'].forEach(h => setVal(f.elements[h], '')); } else newForm();
-      m.className = 'w msg ok'; m.textContent = `已登錄 ${d.id}，請把這個號碼貼在書上。網站約 5 分鐘內更新。`; loadBooks();
+      m.className = 'w msg ok'; m.textContent = `已登錄 ${d.id}，請把這個號碼貼在書上。網站約 5 分鐘內更新。`; showNo(true); loadBooks().then(() => showNo());
     }
   } catch (e) { m.className = 'w msg err'; m.textContent = e.message; }
   b.disabled = false;
