@@ -46,8 +46,8 @@ main{padding:24px 28px 120px}
 .f label.chk{display:flex;gap:10px;align-items:center}
 .f select[data-tag]{margin-top:6px}.fix{display:block;margin-top:4px}.fix button{font-size:14px}
 .f:has(.dt){grid-auto-flow:dense}.f .dt{grid-column:1/-1}.dt{margin-top:14px;font-size:15px}.dt .ds{display:grid;grid-template-columns:1.35fr 1fr 1fr auto;gap:6px;margin-top:4px;font-size:16px}.dt .ds select{width:100%;margin:0;padding:6px}
-.cal{position:relative;display:flex;align-items:center;border:2px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 12px;font-weight:700;min-height:44px}.cal:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-.cal input[type=date]{position:absolute;inset:0;width:100%!important;height:100%;margin:0!important;padding:0;opacity:0;cursor:pointer}
+[data-cal=open]{background:var(--ink);color:var(--bg)}.mc{border:2px solid var(--ink);background:var(--card);padding:10px;margin-top:6px;max-width:380px}.mc[hidden]{display:none}.mh{display:grid;grid-template-columns:44px 1.2fr 1fr 44px;gap:6px}.mh button{padding:0;font-size:20px}.dt .mh select{width:100%;margin:0;padding:6px}
+.md{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;text-align:center}.md span{font-size:14px;color:var(--mute)}.md button{border-color:transparent;padding:0;font-weight:400;min-width:0}.md button:hover{border-color:var(--ink)}.md .now{text-decoration:underline;text-underline-offset:4px;font-weight:700}.md [aria-pressed]{background:var(--ink);color:var(--bg)}.md button:disabled{opacity:.35;border-color:transparent}
 #due{align-items:end}#due .dt{flex:1 1 320px;margin:0}
 .hint{font-size:14px;color:var(--mute);font-weight:400}
 .dr{position:fixed;inset:0;background:rgba(10,10,10,.5);z-index:5}
@@ -96,6 +96,6 @@ main{padding:18px 16px 140px}
 <script src="config.js"></script>
 <script src="borrow-api.js"></script>
 <script src="qrcode.min.js"></script>
-<script src="admin.js"></script>
+<script src="admin.js?v=20261230b"></script>
 </body>
 </html>

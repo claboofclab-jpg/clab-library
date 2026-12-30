@@ -203,7 +203,7 @@ function seriesOpts(v, blank) {
   const all = Object.values(g).flat();
   return `<option value="">${blank}</option>` + (v && !all.includes(v) ? `<option selected>${esc(v)}</option>` : '') + Object.keys(g).sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(t => `<optgroup label="${esc(t)}">${g[t].sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(s => `<option${s === v ? ' selected' : ''}>${esc(s)}</option>`).join('')}</optgroup>`).join('');
 }
-/* 日期：年、月、日三個選單，旁邊的月曆可以一次選好。真正的值放在 hidden 欄位。
+/* 日期：年、月、日三個選單，旁邊的「月曆」按鈕在頁面裡打開月曆，點一天就填好（不用瀏覽器內建的月曆，各種電腦、手機都一樣）。真正的值放在 hidden 欄位。
    出版日期可以只選年，或只選年和月；登錄日期、到期日（full）要選到日。 */
 const pad = n => String(n).padStart(2, '0'), num = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const dayMax = (y, m) => new Date(Date.UTC(+y || 2000, +m || 1, 0)).getUTCDate();
@@ -213,7 +213,7 @@ function dateBox(h, v, o = {}) {
   const [yy, mm, dd] = m ? [m[1], m[2], m[3]] : [];
   const sel = (k, t, list) => `<select data-d="${k}" aria-label="${o.label || h}：${t}">${opts(list, '', t)}</select>`.replace(`<option>${[yy, mm, dd]['ymd'.indexOf(k)]}</option>`, x => x.replace('<option', '<option selected'));
   return `<div class="dt" role="group" aria-label="${o.label || h}"${o.full ? ' data-full' : ''}${o.min ? ` data-min="${o.min}"` : ''}><b>${o.label || h}</b>${o.full ? '' : ' <span class="hint">可以只選年，或只選年和月</span>'}<input type="hidden" name="${h}" value="${esc(v)}">
-    <span class="ds">${sel('y', '年', years)}${sel('m', '月', num(1, 12).map(pad))}${sel('d', '日', num(1, dayMax(yy, mm)).map(pad))}<span class="cal">月曆<input type="date" data-d="c" aria-label="${o.label || h}：打開月曆" value="${dd ? esc(v) : ''}"${o.min ? ` min="${o.min}"` : ''}></span></span>${odd ? `<span class="hint">目前寫的是「${esc(v)}」，重新選日期才會改掉。</span>` : ''}</div>`;
+    <span class="ds">${sel('y', '年', years)}${sel('m', '月', num(1, 12).map(pad))}${sel('d', '日', num(1, dayMax(yy, mm)).map(pad))}<button type="button" data-cal="open" aria-expanded="false" aria-label="${o.label || h}：打開月曆">月曆</button></span><div class="mc" hidden></div>${odd ? `<span class="hint">目前寫的是「${esc(v)}」，重新選日期才會改掉。</span>` : ''}</div>`;
 }
 // 把日期填進選單
 function setDate(box, v) {
@@ -228,7 +228,22 @@ function readDate(box, day) {
   const v = [y, m, d].filter(Boolean).join('-'), any = y || m || d;
   q('y').setCustomValidity(any && !y ? '請選年份' : full && v.length === 10 && v < (box.dataset.min || '') ? `日期不能早於 ${box.dataset.min}` : '');
   q('m').setCustomValidity((d || full && any) && !m ? '請選月份' : ''); q('d').setCustomValidity(full && any && !d ? '請選日期' : '');
-  q('c').value = v.length === 10 ? v : ''; box.querySelector('[type=hidden]').value = y ? v : '';
+  box.querySelector('[type=hidden]').value = y ? v : '';
+}
+// 月曆：ym 是要顯示的月份；沒有給就關閉
+function drawCal(box, ym) {
+  const p = box.querySelector('.mc'), b = box.querySelector('[data-cal=open]'); p.hidden = !ym; b.setAttribute('aria-expanded', !!ym); if (!ym) { p.innerHTML = ''; return; }
+  const years = [...box.querySelector('[data-d=y]').options].map(o => o.value).filter(Boolean).sort().reverse(); let [y, m] = ym.split('-');
+  if (!years.includes(y)) { const up = y > years[0]; y = up ? years[0] : years[years.length - 1]; m = up ? '12' : '01'; }
+  const now = box.querySelector('[type=hidden]').value, min = box.dataset.min || '', first = new Date(Date.UTC(+y, +m - 1, 1)).getUTCDay();
+  p.innerHTML = `<div class="mh"><button type="button" data-cal="-1" aria-label="上個月">‹</button><select data-cy aria-label="月曆：年">${years.map(x => `<option value="${x}"${x === y ? ' selected' : ''}>${x} 年</option>`).join('')}</select><select data-cm aria-label="月曆：月">${num(1, 12).map(pad).map(x => `<option value="${x}"${x === m ? ' selected' : ''}>${+x} 月</option>`).join('')}</select><button type="button" data-cal="1" aria-label="下個月">›</button></div>
+    <div class="md">${[...'日一二三四五六'].map(x => `<span>${x}</span>`).join('')}${'<i></i>'.repeat(first)}${num(1, dayMax(y, m)).map(d => { const v = `${y}-${m}-${pad(d)}`; return `<button type="button" data-cal="${v}" aria-label="${v}"${v === now ? ' aria-pressed="true"' : ''}${v === D.today ? ' class="now"' : ''}${v < min ? ' disabled' : ''}>${d}</button>`; }).join('')}</div>`;
+}
+function calClick(t) {
+  const box = t.closest('.dt'), x = t.dataset.cal, y = box.querySelector('[data-cy]'), v = box.querySelector('[type=hidden]').value;
+  if (x === 'open') { if (y) return drawCal(box); document.querySelectorAll('.dt').forEach(o => o === box || drawCal(o)); drawCal(box, /^\d{4}(-\d\d){0,2}$/.test(v) ? (v + '-01').slice(0, 7) : D.today.slice(0, 7)); box.querySelector('.mc').scrollIntoView({ block: 'nearest' }); return; }
+  if (x.length === 10) { setDate(box, x); drawCal(box); box.querySelector('[data-cal=open]').focus(); return; }
+  const d = new Date(Date.UTC(+y.value, +box.querySelector('[data-cm]').value - 1 + +x, 1)); drawCal(box, d.toISOString().slice(0, 7)); box.querySelector(`[data-cal="${x}"]`).focus();
 }
 const lists = () => LISTED.map(h => `<datalist id="dl-${h}">${used(h).map(([x]) => `<option value="${esc(x)}">`).join('')}</datalist>`).join('');
 function control(h, t, v) {
@@ -393,7 +408,8 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'fk') { filt = e.target.value; shown = 50; e.target.blur(); draw(); }
-  else if (e.target.dataset.d) { const box = e.target.closest('.dt'); if (e.target.dataset.d !== 'c') readDate(box); else if (e.target.value) setDate(box, e.target.value); }
+  else if (e.target.dataset.d) { const box = e.target.closest('.dt'); readDate(box); drawCal(box); }
+  else if (e.target.closest('.mc')) { const box = e.target.closest('.dt'), k = 'cy' in e.target.dataset ? 'cy' : 'cm'; drawCal(box, box.querySelector('[data-cy]').value + '-' + box.querySelector('[data-cm]').value); box.querySelector(`[data-${k}]`).focus(); }
   else if (e.target.name === 'kind') newForm();
   else if (e.target.value === OTHER) { const i = document.createElement('input'); i.name = e.target.name; i.autocomplete = 'off'; e.target.replaceWith(i); i.focus(); }
   else if ('tag' in e.target.dataset) { const i = e.target.parentNode.querySelector('input'); if (e.target.value) i.value = [...new Set([...tags(i.value), e.target.value])].join('、'); e.target.value = ''; }
@@ -404,13 +420,14 @@ document.addEventListener('input', e => { if (e.target.name === '期刊系列' &
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) { A[b.dataset.a](b.dataset.x); return; }
-  if (e.target.dataset.d === 'c') { try { e.target.showPicker(); } catch (x) {} } // 電腦版 Chrome 點欄位本身不會打開月曆
+  const c = e.target.closest('[data-cal]'); if (c) { calClick(c); return; }
+  if (!e.target.closest('.mc')) document.querySelectorAll('.mc:not([hidden])').forEach(p => drawCal(p.closest('.dt')));
   if (e.target.id === 'dr') close();
   if (!e.target.closest('.find')) $('hits').hidden = true;
   if (e.target.matches('.photo img')) { $('zoom').querySelector('img').src = e.target.src; $('zoom').hidden = false; } else if (e.target.closest('#zoom')) $('zoom').hidden = true;
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('zoom').hidden) $('zoom').hidden = true; else close(); }
+  if (e.key === 'Escape') { const p = document.querySelector('.mc:not([hidden])'); if (p) { const box = p.closest('.dt'); drawCal(box); box.querySelector('[data-cal=open]').focus(); } else if (!$('zoom').hidden) $('zoom').hidden = true; else close(); }
   if (e.key === 'Tab' && !$('dr').hidden) { const f = [...$('d').querySelectorAll('button,input,select,textarea,a[href]')].filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
 });
 // 重新整理頁面時沿用登入；只有登入真的過期才登出，一時連不上就請管理員再試
