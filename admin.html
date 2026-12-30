@@ -45,6 +45,10 @@ main{padding:24px 28px 120px}
 .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:8px}.w{grid-column:1/-1}
 .f label.chk{display:flex;gap:10px;align-items:center}
 .f select[data-tag]{margin-top:6px}.fix{display:block;margin-top:4px}.fix button{font-size:14px}
+.f:has(.dt){grid-auto-flow:dense}.f .dt{grid-column:1/-1}.dt{margin-top:14px;font-size:15px}.dt .ds{display:grid;grid-template-columns:1.35fr 1fr 1fr auto;gap:6px;margin-top:4px;font-size:16px}.dt .ds select{width:100%;margin:0;padding:6px}
+.cal{position:relative;display:flex;align-items:center;border:2px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 12px;font-weight:700;min-height:44px}.cal:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.cal input[type=date]{position:absolute;inset:0;width:100%!important;height:100%;margin:0!important;padding:0;opacity:0;cursor:pointer}
+#due{align-items:end}#due .dt{flex:1 1 320px;margin:0}
 .hint{font-size:14px;color:var(--mute);font-weight:400}
 .dr{position:fixed;inset:0;background:rgba(10,10,10,.5);z-index:5}
 .dr>div{position:absolute;right:0;top:0;bottom:0;width:min(520px,100%);background:var(--bg);border-left:2px solid var(--ink);padding:24px 24px 100px;overflow:auto}

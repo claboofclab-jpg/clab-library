@@ -186,7 +186,7 @@ let back = null;
 function drawer(html) { if ($('dr').hidden) back = document.activeElement; $('d').innerHTML = `<button type="button" class="x" data-a="close" aria-label="關閉">×</button>` + html; $('dr').hidden = false; $('d').scrollTop = 0; $('hits').hidden = true; $('q').value = ''; ($('d').querySelector('.acts .go') || $('d').querySelector('.x')).focus(); }
 function close() { if ($('dr').hidden) return; $('dr').hidden = true; if (back && back.isConnected) back.focus(); else $('q').focus(); }
 const FIELDS = [['題名', 'w'], ['登錄號'], ['館藏類別', 'cat'], ['期刊系列', 'series'], ['期數'], ['作者'], ['出版單位'], ['出版日期'], ['ISBN／ISSN'], ['登錄日期'], ['語言'], ['放置位置'], ['附件'], ['其他題名'], ['主題標籤'], ['封面網址', 'w'], ['本期主題', 'w'], ['簡介', 'area'], ['狀態備註', 'w']];
-const HINT = { 出版日期: '2026-01-31、2026-01 或 2026', 登錄日期: '2026-01-31', 主題標籤: '可從下方選單加入', 封面網址: 'https:// 開頭，留空會自動找' };
+const HINT = { 主題標籤: '可從下方選單加入', 封面網址: 'https:// 開頭，留空會自動找' };
 // 手動輸入容易寫成不同的值：固定選項用選單，其他的提供館藏裡用過的寫法
 const nameKey = v => String(v || '').normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/[\s\p{P}\p{S}]+/gu, '');
 const LISTED = ['出版單位', '作者'], OTHER = '__other', lang = v => v.replace(/\s*[∕/、,，]\s*/g, '／');
@@ -203,6 +203,33 @@ function seriesOpts(v, blank) {
   const all = Object.values(g).flat();
   return `<option value="">${blank}</option>` + (v && !all.includes(v) ? `<option selected>${esc(v)}</option>` : '') + Object.keys(g).sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(t => `<optgroup label="${esc(t)}">${g[t].sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(s => `<option${s === v ? ' selected' : ''}>${esc(s)}</option>`).join('')}</optgroup>`).join('');
 }
+/* 日期：年、月、日三個選單，旁邊的月曆可以一次選好。真正的值放在 hidden 欄位。
+   出版日期可以只選年，或只選年和月；登錄日期、到期日（full）要選到日。 */
+const pad = n => String(n).padStart(2, '0'), num = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const dayMax = (y, m) => new Date(Date.UTC(+y || 2000, +m || 1, 0)).getUTCDate();
+function dateBox(h, v, o = {}) {
+  const y = +D.today.slice(0, 4), m = String(v || '').match(/^(\d{4})(?:-(\d\d))?(?:-(\d\d))?$/), Y = String(v || '').slice(0, 4), odd = v && !m;
+  const years = num(o.from || 1900, y + 1).reverse().map(String); if (/^\d{4}$/.test(Y) && !years.includes(Y)) years.push(Y);
+  const [yy, mm, dd] = m ? [m[1], m[2], m[3]] : [];
+  const sel = (k, t, list) => `<select data-d="${k}" aria-label="${o.label || h}：${t}">${opts(list, '', t)}</select>`.replace(`<option>${[yy, mm, dd]['ymd'.indexOf(k)]}</option>`, x => x.replace('<option', '<option selected'));
+  return `<div class="dt" role="group" aria-label="${o.label || h}"${o.full ? ' data-full' : ''}${o.min ? ` data-min="${o.min}"` : ''}><b>${o.label || h}</b>${o.full ? '' : ' <span class="hint">可以只選年，或只選年和月</span>'}<input type="hidden" name="${h}" value="${esc(v)}">
+    <span class="ds">${sel('y', '年', years)}${sel('m', '月', num(1, 12).map(pad))}${sel('d', '日', num(1, dayMax(yy, mm)).map(pad))}<span class="cal">月曆<input type="date" data-d="c" aria-label="${o.label || h}：打開月曆" value="${dd ? esc(v) : ''}"${o.min ? ` min="${o.min}"` : ''}></span></span>${odd ? `<span class="hint">目前寫的是「${esc(v)}」，重新選日期才會改掉。</span>` : ''}</div>`;
+}
+// 把日期填進選單
+function setDate(box, v) {
+  const [y, m, d] = String(v || '').split('-'), q = k => box.querySelector(`[data-d=${k}]`);
+  if (y && ![...q('y').options].some(o => o.value === y)) q('y').add(new Option(y, y));
+  q('y').value = y || ''; q('m').value = m || ''; readDate(box, d || '');
+}
+// 選單有變動時算出日期；少選了就在那一格提醒
+function readDate(box, day) {
+  const q = k => box.querySelector(`[data-d=${k}]`), y = q('y').value, m = q('m').value, max = dayMax(y, m), was = day === undefined ? q('d').value : day, full = 'full' in box.dataset;
+  q('d').innerHTML = opts(num(1, max).map(pad), '', '日'); const d = q('d').value = was && +was > max ? pad(max) : was;
+  const v = [y, m, d].filter(Boolean).join('-'), any = y || m || d;
+  q('y').setCustomValidity(any && !y ? '請選年份' : full && v.length === 10 && v < (box.dataset.min || '') ? `日期不能早於 ${box.dataset.min}` : '');
+  q('m').setCustomValidity((d || full && any) && !m ? '請選月份' : ''); q('d').setCustomValidity(full && any && !d ? '請選日期' : '');
+  q('c').value = v.length === 10 ? v : ''; box.querySelector('[type=hidden]').value = y ? v : '';
+}
 const lists = () => LISTED.map(h => `<datalist id="dl-${h}">${used(h).map(([x]) => `<option value="${esc(x)}">`).join('')}</datalist>`).join('');
 function control(h, t, v) {
   if (t === 'cat') return `<select name="${h}">${opts(['期刊', ...CATS], v, '')}</select>`;
@@ -212,7 +239,7 @@ function control(h, t, v) {
   return `<input name="${h}" value="${esc(v)}" autocomplete="off"${LISTED.includes(h) ? ` list="dl-${h}"` : ''}>`
     + (h === '主題標籤' ? `<select data-tag aria-label="加入用過的主題標籤">${opts(used(h).map(x => x[0]), '', '＋ 加入用過的標籤…')}</select>` : '');
 }
-const field = (h, t, v) => `<label class="${t === 'w' || t === 'area' ? 'w' : ''}">${h}${HINT[h] ? ` <span class="hint">${HINT[h]}</span>` : ''}${control(h, t, v)}</label>`;
+const field = (h, t, v) => h === '出版日期' ? dateBox(h, v) : h === '登錄日期' ? dateBox(h, v, { full: true, from: 2015 }) : `<label class="${t === 'w' || t === 'area' ? 'w' : ''}">${h}${HINT[h] ? ` <span class="hint">${HINT[h]}</span>` : ''}${control(h, t, v)}</label>`;
 // 打的寫法和館藏裡常用的只差標點、臺／台或大小寫時，改成常用的寫法，並讓人改回來
 function unify(el) {
   const h = el.name, all = used(h), typed = el.value.trim();
@@ -246,7 +273,7 @@ const A = {
     else if (b.館藏狀態 === '在架上' && b.登錄號) acts = `<select id="who" aria-label="借給哪位同事"><option value="">借給哪位同事…</option>${D.roster.filter(m => m.state !== '停用').map(m => `<option value="${esc(m.code)}">${esc(m.name)}（${esc(m.code)}）</option>`).join('')}</select>` + btn('lend', i, '借出', 'go') + btn('lost', i, '遺失', 'no');
     else if (b.登錄號) acts = btn('found', i, '找到了，放回架上', 'go') + (b.館藏狀態 === '遺失' ? '' : btn('lost', i, '確定遺失', 'no'));
     drawer(`<h2>${esc(b.題名)} ${esc(b.期數)}</h2><p class="mute">${esc(b.登錄號)}・${esc(b.館藏類別)}</p><p style="margin-top:10px">${st}</p><div class="b acts">${acts}</div>
-      ${l && !busy ? `<form id="due" class="b"><label>指定到期日 <input type="date" name="due" value="${esc(l.due)}" min="${esc(D.today)}" required></label><button>更改</button></form>` : ''}
+      ${l && !busy ? `<form id="due" class="b">${dateBox('due', l.due, { full: true, min: D.today, from: +D.today.slice(0, 4), label: '指定到期日' })}<button>更改</button></form>` : ''}
       <h3>館藏資料</h3><form id="edit" class="f">${FIELDS.map(([h, t]) => field(h, t, b[h])).join('')}<div class="w b" style="margin-top:16px"><button class="go">儲存</button><span id="dm" role="status"></span></div>${lists()}</form>
       <h3>借過的人</h3><div id="hist"><p class="mute" style="padding-top:10px">讀取中…</p></div>`);
     if (b.登錄號) hist($('hist'), { id: b.登錄號 }); else $('hist').textContent = '';
@@ -299,7 +326,7 @@ function newForm() {
   else h = ['題名', '作者', '出版單位', '出版日期', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('') + field('簡介', 'area', '');
   $('nf').innerHTML = h + field('封面網址', '', '') + field('登錄日期', '', today) + lists();
 }
-const setVal = (el, v) => { if (el.name === '語言') v = lang(v); if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); el.value = v; };
+const setVal = (el, v) => { if (el.closest('.dt')) { setDate(el.closest('.dt'), v); return; } if (el.name === '語言') v = lang(v); if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); el.value = v; };
 function fillSeries(name) {
   const l = (series()[name] || []).slice().sort((a, b) => a.登錄號.localeCompare(b.登錄號, 'en', { numeric: true })).pop(), f = $('new').elements;
   ['出版單位', 'ISBN／ISSN', '語言', '主題標籤'].forEach(h => { setVal(f[h], l ? l[h] || '' : ''); });
@@ -320,7 +347,7 @@ async function submitNew(f) {
     const d = await api({ action: 'bookAdd', fields: o, isNew: kind === '新期刊', topic, force: force === sign });
     if (d.ask) { force = sign; m.className = 'w msg err'; m.textContent = `${d.ask}。確定是另一本的話，再按一次「登錄並上架」。`; }
     else {
-      force = ''; if (kind === '新增一期') { ['期數', '出版日期', '本期主題', '封面網址'].forEach(h => { f.elements[h].value = ''; }); } else newForm();
+      force = ''; if (kind === '新增一期') { ['期數', '出版日期', '本期主題', '封面網址'].forEach(h => setVal(f.elements[h], '')); } else newForm();
       m.className = 'w msg ok'; m.textContent = `已登錄 ${d.id}，請把這個號碼貼在書上。網站約 5 分鐘內更新。`; loadBooks();
     }
   } catch (e) { m.className = 'w msg err'; m.textContent = e.message; }
@@ -361,11 +388,12 @@ document.addEventListener('submit', async e => {
       if (o.off && n && !f.dataset.sure) { f.dataset.sure = 1; $('dm').className = 'err'; $('dm').textContent = `這位同事還有 ${n} 件沒還，停用後就不能登入還書。確定的話再按一次「儲存」。`; return; }
       save(f, { action: 'memberSave', member: code, name: o.name, email: o.email, admin: !!o.admin, state: o.off ? '停用' : '在職' }, '已儲存。');
     } else if (await save(f, { action: 'memberAdd', member: ClabBorrow.code(o.member), name: o.name, email: o.email, admin: !!o.admin }, '已新增，借閱碼已寄出。')) f.querySelector('button').disabled = true;
-  } else if (f.id === 'due') { const l = loanOf(cur.登錄號), due = f.elements.due.value; later(l.loan, `${l.id} 到期日即將改為 ${due}，並通知借閱人`, { action: 'renew', loan: l.loan, due }, d => `${l.id} 的到期日已改為 ${d.due}。`); }
+  } else if (f.id === 'due') { const l = loanOf(cur.登錄號), due = f.elements.due.value; if (!due || due === l.due) return; later(l.loan, `${l.id} 到期日即將改為 ${due}，並通知借閱人`, { action: 'renew', loan: l.loan, due }, d => `${l.id} 的到期日已改為 ${d.due}。`); }
   else if (f.id === 'new') submitNew(f);
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'fk') { filt = e.target.value; shown = 50; e.target.blur(); draw(); }
+  else if (e.target.dataset.d) { const box = e.target.closest('.dt'); if (e.target.dataset.d !== 'c') readDate(box); else if (e.target.value) setDate(box, e.target.value); }
   else if (e.target.name === 'kind') newForm();
   else if (e.target.value === OTHER) { const i = document.createElement('input'); i.name = e.target.name; i.autocomplete = 'off'; e.target.replaceWith(i); i.focus(); }
   else if ('tag' in e.target.dataset) { const i = e.target.parentNode.querySelector('input'); if (e.target.value) i.value = [...new Set([...tags(i.value), e.target.value])].join('、'); e.target.value = ''; }
@@ -376,6 +404,7 @@ document.addEventListener('input', e => { if (e.target.name === '期刊系列' &
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) { A[b.dataset.a](b.dataset.x); return; }
+  if (e.target.dataset.d === 'c') { try { e.target.showPicker(); } catch (x) {} } // 電腦版 Chrome 點欄位本身不會打開月曆
   if (e.target.id === 'dr') close();
   if (!e.target.closest('.find')) $('hits').hidden = true;
   if (e.target.matches('.photo img')) { $('zoom').querySelector('img').src = e.target.src; $('zoom').hidden = false; } else if (e.target.closest('#zoom')) $('zoom').hidden = true;
