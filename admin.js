@@ -132,7 +132,7 @@ const V = {
   設定() {
     const c = D.conf, s = D.shelves || { starts: {} }, st = s.starts || {};
     return `<h1>設定</h1><form id="conf"><h2>借閱規則</h2><div class="f">${[['每人上限', '每人最多借幾件'], ['借期月數', '借期（月）'], ['到期前幾天提醒', '到期前幾天寄提醒'], ['逾期每隔幾天提醒', '逾期後每隔幾天再提醒']].map(([k, t]) => `<label>${t}<input type="number" min="1" name="${k}" value="${esc(c[k])}" required></label>`).join('')}</div>
-      <h2>書架分段</h2><p class="hint" style="margin-top:8px">填每一櫃的第一本登錄號，網站就會標出館藏在哪一櫃。A1、B1 從最小號開始，不用填。</p><div class="f">${['A2', 'A3', 'A4', 'B2', 'B3'].map(k => `<label>${k} 櫃的第一本<input name="s-${k}" value="${esc(st[k])}" placeholder="${k[0] === 'A' ? '例如 A0201' : '例如 B-bn001'}" autocomplete="off"></label>`).join('')}<label>C-LAB 出版品放在哪一櫃<input name="s-E" value="${esc(s.E)}" placeholder="例如 D1" autocomplete="off"></label></div>
+      <h2>書架分段</h2><p class="hint" style="margin-top:8px">填每一櫃的第一本登錄號，網站就會標出館藏在哪一櫃。A1、B1 從最小號開始，不用填。</p><div class="f">${['A2', 'A3', 'A4', 'B2', 'B3'].map(k => `<label>${k} 櫃的第一本<input name="s-${k}" value="${esc(st[k])}" placeholder="${k[0] === 'A' ? '例如 A0201' : '例如 B-bn001'}" autocomplete="off"></label>`).join('')}<label>C-LAB 出版品放在哪一櫃<select name="s-E">${opts(['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'C1', 'D1'], s.E || '', '還沒決定')}</select></label></div>
       <div class="b" style="margin-top:18px"><button class="go">儲存設定</button></div></form>
       <h2>列印</h2><p style="margin-top:12px"><a href="labels.html" style="color:inherit;font-weight:700">列印館藏 QR 貼紙 →</a></p>
       <div class="qrp"><p style="margin-top:18px;font-weight:700">還書箱 QR code</p><div id="qr"></div><p>還書請掃我：放進箱子，掃描，拍書背照片</p></div>
@@ -185,9 +185,46 @@ $('q').addEventListener('keydown', e => {
 let back = null;
 function drawer(html) { if ($('dr').hidden) back = document.activeElement; $('d').innerHTML = `<button type="button" class="x" data-a="close" aria-label="關閉">×</button>` + html; $('dr').hidden = false; $('d').scrollTop = 0; $('hits').hidden = true; $('q').value = ''; ($('d').querySelector('.acts .go') || $('d').querySelector('.x')).focus(); }
 function close() { if ($('dr').hidden) return; $('dr').hidden = true; if (back && back.isConnected) back.focus(); else $('q').focus(); }
-const FIELDS = [['題名', 'w'], ['登錄號'], ['館藏類別', 'cat'], ['期刊系列'], ['期數'], ['作者'], ['出版單位'], ['出版日期'], ['ISBN／ISSN'], ['登錄日期'], ['語言'], ['放置位置'], ['附件'], ['其他題名'], ['主題標籤'], ['封面網址', 'w'], ['本期主題', 'w'], ['簡介', 'area'], ['狀態備註', 'w']];
-const HINT = { 出版日期: '2026-01-31、2026-01 或 2026', 登錄日期: '2026-01-31', 主題標籤: '用「、」分隔', 封面網址: 'https:// 開頭，留空會自動找' };
-const field = (h, t, v) => `<label class="${t === 'w' || t === 'area' ? 'w' : ''}">${h}${HINT[h] ? ` <span class="hint">${HINT[h]}</span>` : ''}${t === 'cat' ? `<select name="${h}">${['', '期刊', ...CATS].map(c => `<option${c === v ? ' selected' : ''}>${c}</option>`).join('')}</select>` : t === 'area' ? `<textarea name="${h}" rows="5">${esc(v)}</textarea>` : `<input name="${h}" value="${esc(v)}" autocomplete="off">`}</label>`;
+const FIELDS = [['題名', 'w'], ['登錄號'], ['館藏類別', 'cat'], ['期刊系列', 'series'], ['期數'], ['作者'], ['出版單位'], ['出版日期'], ['ISBN／ISSN'], ['登錄日期'], ['語言'], ['放置位置'], ['附件'], ['其他題名'], ['主題標籤'], ['封面網址', 'w'], ['本期主題', 'w'], ['簡介', 'area'], ['狀態備註', 'w']];
+const HINT = { 出版日期: '2026-01-31、2026-01 或 2026', 登錄日期: '2026-01-31', 主題標籤: '可從下方選單加入', 封面網址: 'https:// 開頭，留空會自動找' };
+// 手動輸入容易寫成不同的值：固定選項用選單，其他的提供館藏裡用過的寫法
+const nameKey = v => String(v || '').normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/[\s\p{P}\p{S}]+/gu, '');
+const LISTED = ['出版單位', '作者'], OTHER = '__other', lang = v => v.replace(/\s*[∕/、,，]\s*/g, '／');
+const tags = v => String(v || '').split(/[、,，;；]/).map(x => x.trim()).filter(Boolean);
+// 這一欄用過的值，常用的在前
+function used(h) {
+  const n = {}; (books || []).forEach(b => (h === '主題標籤' ? tags(b[h]) : [h === '語言' ? lang(b[h] || '') : b[h]]).forEach(x => { if (x) n[x] = (n[x] || 0) + 1; }));
+  return Object.entries(n).sort((a, b) => b[1] - a[1]);
+}
+const opts = (list, v, blank) => (blank === undefined ? '' : `<option value="">${blank}</option>`) + (v && !list.includes(v) ? [v, ...list] : list).map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+// 期刊選單依主題分組，每組照名稱排
+function seriesOpts(v, blank) {
+  const g = {}; Object.keys(series()).forEach(s => { const t = topics[s] || '未分類'; (g[t] = g[t] || []).push(s); });
+  const all = Object.values(g).flat();
+  return `<option value="">${blank}</option>` + (v && !all.includes(v) ? `<option selected>${esc(v)}</option>` : '') + Object.keys(g).sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(t => `<optgroup label="${esc(t)}">${g[t].sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(s => `<option${s === v ? ' selected' : ''}>${esc(s)}</option>`).join('')}</optgroup>`).join('');
+}
+const lists = () => LISTED.map(h => `<datalist id="dl-${h}">${used(h).map(([x]) => `<option value="${esc(x)}">`).join('')}</datalist>`).join('');
+function control(h, t, v) {
+  if (t === 'cat') return `<select name="${h}">${opts(['期刊', ...CATS], v, '')}</select>`;
+  if (t === 'area') return `<textarea name="${h}" rows="5">${esc(v)}</textarea>`;
+  if (t === 'series') return `<select name="${h}">${seriesOpts(v, '（不是期刊）')}</select>`;
+  if (h === '語言' || h === '放置位置') return `<select name="${h}">${opts(used(h).map(x => x[0]), v, '')}<option value="${OTHER}">其他（自行輸入）…</option></select>`;
+  return `<input name="${h}" value="${esc(v)}" autocomplete="off"${LISTED.includes(h) ? ` list="dl-${h}"` : ''}>`
+    + (h === '主題標籤' ? `<select data-tag aria-label="加入用過的主題標籤">${opts(used(h).map(x => x[0]), '', '＋ 加入用過的標籤…')}</select>` : '');
+}
+const field = (h, t, v) => `<label class="${t === 'w' || t === 'area' ? 'w' : ''}">${h}${HINT[h] ? ` <span class="hint">${HINT[h]}</span>` : ''}${control(h, t, v)}</label>`;
+// 打的寫法和館藏裡常用的只差標點、臺／台或大小寫時，改成常用的寫法，並讓人改回來
+function unify(el) {
+  const h = el.name, all = used(h), typed = el.value.trim();
+  const best = x => { const m = all.find(([y]) => nameKey(y) === nameKey(x)); return m && nameKey(x) ? m[0] : x; };
+  const next = h === '主題標籤' ? [...new Set(tags(typed).map(best))].join('、') : best(typed);
+  const old = el.parentNode.querySelector('.fix'); if (old) old.remove();
+  if (!typed || next === typed) return;
+  el.value = next;
+  const p = document.createElement('span'); p.className = 'fix hint'; p.append(`已改成館藏裡常用的寫法。`);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = `改回「${typed}」`; b.onclick = e => { e.preventDefault(); el.value = typed; p.remove(); };
+  p.append(b); el.after(p);
+}
 const loanOf = id => D.loans.find(l => key(l.id) === key(id)), pendOf = id => D.pending.find(l => key(l.id) === key(id));
 const hist = (el, body) => api({ action: 'history', ...body }).then(d => { if (el.isConnected) el.innerHTML = d.list.map(l => `<div class="r"><div>${body.id ? esc(l.name) : `${esc(l.id)}《${esc(l.title)}》`}<small>${esc(l.out)} 借出・${l.back ? esc(l.back) + ' 歸還' : esc(l.state)}</small></div></div>`).join('') || '<p class="mute" style="padding-top:10px">沒有借閱紀錄。</p>'; }, e => { if (el.isConnected) el.textContent = e.message; });
 let cur = null;
@@ -210,7 +247,7 @@ const A = {
     else if (b.登錄號) acts = btn('found', i, '找到了，放回架上', 'go') + (b.館藏狀態 === '遺失' ? '' : btn('lost', i, '確定遺失', 'no'));
     drawer(`<h2>${esc(b.題名)} ${esc(b.期數)}</h2><p class="mute">${esc(b.登錄號)}・${esc(b.館藏類別)}</p><p style="margin-top:10px">${st}</p><div class="b acts">${acts}</div>
       ${l && !busy ? `<form id="due" class="b"><label>指定到期日 <input type="date" name="due" value="${esc(l.due)}" min="${esc(D.today)}" required></label><button>更改</button></form>` : ''}
-      <h3>館藏資料</h3><form id="edit" class="f">${FIELDS.map(([h, t]) => field(h, t, b[h])).join('')}<div class="w b" style="margin-top:16px"><button class="go">儲存</button><span id="dm" role="status"></span></div></form>
+      <h3>館藏資料</h3><form id="edit" class="f">${FIELDS.map(([h, t]) => field(h, t, b[h])).join('')}<div class="w b" style="margin-top:16px"><button class="go">儲存</button><span id="dm" role="status"></span></div>${lists()}</form>
       <h3>借過的人</h3><div id="hist"><p class="mute" style="padding-top:10px">讀取中…</p></div>`);
     if (b.登錄號) hist($('hist'), { id: b.登錄號 }); else $('hist').textContent = '';
   },
@@ -225,9 +262,10 @@ const A = {
   },
   newm() { drawer(`<h2>新增同事</h2><p class="mute">儲存後，系統會把代號和借閱碼寄給對方。</p><form id="mem" class="f"><label>姓名<input name="name" maxlength="30" required></label><label>代號 <span class="hint">3–12 個英文或數字</span><input name="member" maxlength="12" value="${esc(D.nextCode)}" autocapitalize="characters" required></label><label class="w">Email<input name="email" type="email" maxlength="100" required></label><label class="chk w"><input type="checkbox" name="admin"> 可以登入管理頁</label><div class="w b" style="margin-top:16px"><button class="go">新增並寄出借閱碼</button><span id="dm" role="status"></span></div></form>`); },
   add() {
-    drawer(`<h2>登錄新書刊</h2><form id="new" class="f"><label class="w">種類<select name="kind"><option>新增一期</option><option>新期刊</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select></label><div class="w" id="nf"></div><div class="w b" style="margin-top:16px"><button class="go">登錄並上架</button></div><p class="w msg" id="dm" role="status"></p></form>`);
+    drawer(`<h2>登錄新書刊</h2><form id="new" class="f"><label class="w">種類<select name="kind"><option value="新增一期">期刊：已收藏的期刊，新增一期</option><option value="新期刊">期刊：第一次收藏的新期刊</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select></label><div class="w" id="nf"></div><div class="w b" style="margin-top:16px"><button class="go">登錄並上架</button></div><p class="w msg" id="dm" role="status"></p></form>`);
     newForm();
   },
+  useSeries(s) { const f = $('new').elements; f.kind.value = '新增一期'; newForm(); f.期刊系列.value = s; fillSeries(s); f.期數.focus(); },
   ret(x) { const l = D.loans.find(l => l.loan === x); later(x, `${l.id} 即將歸還`, { action: 'return', ids: [l.id] }, d => `已歸還 ${d.returned.join('、')}，已寄信通知借閱人。`); },
   ok(x) { const l = D.pending.find(l => l.loan === x); later(x, `${l.id} 即將上架`, { action: 'confirm', loans: [x], found: true }, d => `已確認 ${d.done.join('、')}，已恢復在架上。`); },
   no(x) { const l = D.pending.find(l => l.loan === x); later(x, `${l.id} 即將改回借出中，並通知借閱人`, { action: 'confirm', loans: [x], found: false }, d => `${d.done.join('、')} 已改回借出中，已寄信通知借閱人。`); },
@@ -256,15 +294,22 @@ function series() {
 function newForm() {
   const kind = $('new').elements.kind.value, today = D.today;
   let h = '';
-  if (kind === '新增一期') h = `<label>期刊<select name="期刊系列" required><option value="">選擇期刊…</option>${Object.keys(series()).sort((a, b) => a.localeCompare(b, 'zh-Hant')).map(s => `<option>${esc(s)}</option>`).join('')}</select></label><p id="last" class="hint"></p>${['期數', '出版日期', '本期主題', '題名', '出版單位', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('')}`;
-  else if (kind === '新期刊') h = field('期刊系列', '', '') + `<label>主題分類<select name="_topic">${[...new Set(Object.values(topics))].map(t => `<option>${esc(t)}</option>`).join('')}</select></label>` + ['期數', '出版日期', '本期主題', '出版單位', 'ISBN／ISSN', '主題標籤', '語言'].map(x => field(x, '', '')).join('');
+  if (kind === '新增一期') h = `<label>期刊<select name="期刊系列" required>${seriesOpts('', '選擇期刊…')}</select></label><p id="last" class="hint"></p>${['期數', '出版日期', '本期主題', '題名', '出版單位', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('')}`;
+  else if (kind === '新期刊') h = `<label>期刊名稱<input name="期刊系列" autocomplete="off" required></label><div id="near" class="w" role="status"></div><label>主題分類<select name="_topic" required><option value="">選擇主題…</option>${[...new Set(Object.values(topics))].map(t => `<option>${esc(t)}</option>`).join('')}</select></label>` + ['期數', '出版日期', '本期主題', '出版單位', 'ISBN／ISSN', '主題標籤', '語言'].map(x => field(x, '', '')).join('');
   else h = ['題名', '作者', '出版單位', '出版日期', 'ISBN／ISSN', '主題標籤', '語言', '附件'].map(x => field(x, '', '')).join('') + field('簡介', 'area', '');
-  $('nf').innerHTML = h + field('封面網址', '', '') + field('登錄日期', '', today);
+  $('nf').innerHTML = h + field('封面網址', '', '') + field('登錄日期', '', today) + lists();
 }
+const setVal = (el, v) => { if (el.name === '語言') v = lang(v); if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); el.value = v; };
 function fillSeries(name) {
   const l = (series()[name] || []).slice().sort((a, b) => a.登錄號.localeCompare(b.登錄號, 'en', { numeric: true })).pop(), f = $('new').elements;
-  ['出版單位', 'ISBN／ISSN', '語言', '主題標籤'].forEach(h => { f[h].value = l ? l[h] || '' : ''; });
+  ['出版單位', 'ISBN／ISSN', '語言', '主題標籤'].forEach(h => { setVal(f[h], l ? l[h] || '' : ''); });
   f.題名.value = l ? name : ''; $('last').textContent = l ? `上一期：${l.期數 || l.題名}（${l.登錄號}）` : '';
+}
+// 新期刊的名稱和已收藏的相近時，直接提供改用的按鈕
+function near(v) {
+  const k = nameKey(v), two = x => Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2)), A2 = two(k);
+  const hit = k.length < 2 ? [] : Object.keys(series()).filter(s => { const n = nameKey(s), B = two(n); return n.includes(k) || k.includes(n) || A2.filter(x => B.includes(x)).length * 2 / (A2.length + B.length || 1) >= 0.6; }).slice(0, 4);
+  $('near').innerHTML = hit.length ? `<p class="hint" style="margin:8px 0">已經收藏的期刊，是這本嗎？</p><div class="b">${hit.map(s => btn('useSeries', s, esc(s))).join('')}</div>` : '';
 }
 let force = '';
 async function submitNew(f) {
@@ -322,8 +367,12 @@ document.addEventListener('submit', async e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'fk') { filt = e.target.value; shown = 50; e.target.blur(); draw(); }
   else if (e.target.name === 'kind') newForm();
-  else if (e.target.name === '期刊系列' && e.target.tagName === 'SELECT') fillSeries(e.target.value);
+  else if (e.target.value === OTHER) { const i = document.createElement('input'); i.name = e.target.name; i.autocomplete = 'off'; e.target.replaceWith(i); i.focus(); }
+  else if ('tag' in e.target.dataset) { const i = e.target.parentNode.querySelector('input'); if (e.target.value) i.value = [...new Set([...tags(i.value), e.target.value])].join('、'); e.target.value = ''; }
+  else if ((LISTED.includes(e.target.name) || e.target.name === '主題標籤') && e.target.closest('#new, #edit')) unify(e.target);
+  else if ($('new') && e.target.name === '期刊系列' && e.target.tagName === 'SELECT') fillSeries(e.target.value);
 });
+document.addEventListener('input', e => { if (e.target.name === '期刊系列' && $('near')) near(e.target.value); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) { A[b.dataset.a](b.dataset.x); return; }
