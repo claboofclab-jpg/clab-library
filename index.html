@@ -102,6 +102,8 @@ mark{background:color-mix(in srgb,var(--acc) 28%,transparent);color:inherit;padd
 .chip[aria-pressed=true] .n{color:inherit;opacity:.75}
 .chip .sw{width:10px;height:10px;border-radius:50%;border:1px solid var(--ink)}
 .sep{flex:none;width:1px;align-self:stretch;background:var(--soft);margin:0 4px}
+/* 下拉選單的箭頭：自己畫，離右邊框 14px */
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:6px 6px!important;background-position:right 20px center,right 14px center!important;background-repeat:no-repeat!important;padding-right:34px!important;text-overflow:ellipsis}
 .tb2 select{flex:none;font:inherit;font-size:15px;color:inherit;background:var(--card);border:1.5px solid var(--ink);padding:5px 8px;min-height:36px}
 
 .res-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 20px;margin:28px 0 24px}

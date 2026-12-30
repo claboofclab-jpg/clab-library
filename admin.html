@@ -16,6 +16,8 @@ h2{font-size:19px;margin:28px 0 0;padding-bottom:8px;border-bottom:2px solid var
 p{margin:0}.mute,small{color:var(--mute)}small{display:block;font-size:14px;overflow-wrap:anywhere}
 .late,.err{color:var(--off);font-weight:700}.ok{color:var(--acc);font-weight:700}
 button,input,select,textarea{font:inherit;color:inherit;min-height:44px;border:2px solid var(--ink);background:var(--card);padding:6px 14px;border-radius:0}
+/* 下拉選單的箭頭：自己畫，離右邊框 14px */
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:6px 6px!important;background-position:right 20px center,right 14px center!important;background-repeat:no-repeat!important;padding-right:34px!important;text-overflow:ellipsis}
 button{font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}
 button.go{background:var(--ink);color:var(--bg)}button.no{color:var(--off);border-color:var(--off)}
 button.link{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}

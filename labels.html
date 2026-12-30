@@ -13,6 +13,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC"
 h1{font-size:30px;font-weight:900;margin:0 0 6px}
 .ctl p{margin:0 0 14px;color:var(--mute)}
 label{display:block;font-weight:700;margin:14px 0 4px}
+/* 下拉選單的箭頭：自己畫，離右邊框 14px */
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:6px 6px!important;background-position:right 20px center,right 14px center!important;background-repeat:no-repeat!important;padding-right:34px!important;text-overflow:ellipsis}
 input,select,textarea{font:inherit;border:2px solid var(--ink);background:#fbfaf5;padding:8px 10px;width:100%;box-sizing:border-box}
 textarea{min-height:70px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.row>div{flex:1 1 200px}
